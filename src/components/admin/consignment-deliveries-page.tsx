@@ -38,6 +38,10 @@ import {
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { ConsignmentDeliveryReceiptDialog } from "@/components/admin/consignment-delivery-receipt-dialog";
+import {
+  DeliveryAddressCell,
+  DeliveryItemsCell,
+} from "@/components/admin/delivery-table-cells";
 import { TablePagination } from "@/components/admin/table-pagination";
 import {
   VariantPickerButton,
@@ -79,13 +83,6 @@ function applyPreset(preset: Preset): { fromDate: string; toDate: string } {
     fromDate: `${y}-${String(m).padStart(2, "0")}-01`,
     toDate: today,
   };
-}
-
-function formatDeliveryItemsSummary(delivery: ConsignmentDelivery): string {
-  if (!delivery.items?.length) return "—";
-  return delivery.items
-    .map((item) => `${item.productName} ×${item.quantity} ${item.unit}`)
-    .join(", ");
 }
 
 interface DeliveryLine {
@@ -745,7 +742,8 @@ export function ConsignmentDeliveriesPage() {
                     <TableHead>DR No</TableHead>
                     {canViewAllBranches ? <TableHead>From</TableHead> : null}
                     <TableHead>Consignee</TableHead>
-                    <TableHead>Items</TableHead>
+                    <TableHead className="w-40">Address</TableHead>
+                    <TableHead className="w-40">Items</TableHead>
                     <TableHead className="w-[1%] text-right">
                       <span className="sr-only">Actions</span>
                     </TableHead>
@@ -775,9 +773,16 @@ export function ConsignmentDeliveriesPage() {
                           ) : null}
                         </div>
                       </TableCell>
-                      <TableCell className="max-w-xs text-sm">
-                        {formatDeliveryItemsSummary(delivery)}
-                      </TableCell>
+                      <DeliveryAddressCell
+                        address={delivery.consigneeAddress}
+                        title={`Address — ${delivery.consigneeName}`}
+                      />
+                      <DeliveryItemsCell
+                        lines={(delivery.items ?? []).map(
+                          (item) =>
+                            `${item.productName} ×${item.quantity} ${item.unit}`
+                        )}
+                      />
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-2">
                           <Button

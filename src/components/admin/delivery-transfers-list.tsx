@@ -28,6 +28,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  DeliveryAddressCell,
+  DeliveryItemsCell,
+} from "@/components/admin/delivery-table-cells";
 import { TablePagination } from "@/components/admin/table-pagination";
 import { TransferDeliveryReceiptDialog } from "@/components/admin/transfer-delivery-receipt-dialog";
 import { useBranchAccess } from "@/hooks/use-branch-access";
@@ -55,13 +59,6 @@ function applyPreset(preset: Preset): { fromDate: string; toDate: string } {
     fromDate: `${y}-${String(m).padStart(2, "0")}-01`,
     toDate: today,
   };
-}
-
-function formatTransferItemsSummary(transfer: BranchTransfer): string {
-  if (!transfer.items?.length) return "—";
-  return transfer.items
-    .map((item) => `${item.productName} ×${item.quantity}`)
-    .join(", ");
 }
 
 function transferMatchesItemNameSearch(
@@ -377,7 +374,8 @@ export function DeliveryTransfersList() {
                     <TableHead>Date</TableHead>
                     <TableHead>From</TableHead>
                     <TableHead>To</TableHead>
-                    <TableHead>Items</TableHead>
+                    <TableHead className="w-40">Address</TableHead>
+                    <TableHead className="w-40">Items</TableHead>
                     <TableHead className="w-[1%] text-right">
                       <span className="sr-only">Actions</span>
                     </TableHead>
@@ -395,9 +393,15 @@ export function DeliveryTransfersList() {
                       <TableCell className="text-sm">
                         {transfer.toBranchName || transfer.toBranchId}
                       </TableCell>
-                      <TableCell className="max-w-xs text-sm">
-                        {formatTransferItemsSummary(transfer)}
-                      </TableCell>
+                      <DeliveryAddressCell
+                        address={branchById(transfer.toBranchId)?.address}
+                        title={`Address — ${transfer.toBranchName || "Destination"}`}
+                      />
+                      <DeliveryItemsCell
+                        lines={(transfer.items ?? []).map(
+                          (item) => `${item.productName} ×${item.quantity}`
+                        )}
+                      />
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-2">
                           <Button

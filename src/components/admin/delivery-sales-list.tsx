@@ -36,6 +36,10 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { CategoryFilterPanel } from "@/components/admin/category-filter-panel";
+import {
+  DeliveryAddressCell,
+  DeliveryItemsCell,
+} from "@/components/admin/delivery-table-cells";
 import { DeliveryReceiptDialog } from "@/components/admin/delivery-receipt-dialog";
 import { SaleInvoiceDialog } from "@/components/admin/sale-invoice-dialog";
 import { TablePagination } from "@/components/admin/table-pagination";
@@ -57,10 +61,7 @@ import { isPosSaleDelivery } from "@/lib/pos-customer-type";
 import { getProducts } from "@/lib/firestore/products";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { paginateItems } from "@/lib/pagination";
-import {
-  formatSaleItemsSummary,
-  saleMatchesItemNameSearch,
-} from "@/lib/voucher-sales";
+import { saleMatchesItemNameSearch } from "@/lib/voucher-sales";
 import type {
   Branch,
   Category,
@@ -391,8 +392,8 @@ export function DeliverySalesList({
                     <TableHead>Date</TableHead>
                     {canViewAllBranches ? <TableHead>Branch</TableHead> : null}
                     <TableHead>Customer</TableHead>
-                    <TableHead>Address</TableHead>
-                    <TableHead>Items</TableHead>
+                    <TableHead className="w-40">Address</TableHead>
+                    <TableHead className="w-40">Items</TableHead>
                     <TableHead className="text-right">Amount due</TableHead>
                     <TableHead
                       className={
@@ -431,27 +432,29 @@ export function DeliverySalesList({
                           ) : null}
                         </div>
                       </TableCell>
-                      <TableCell className="max-w-[14rem] whitespace-normal text-sm text-muted-foreground">
-                        {sale.customer?.address?.trim() || "—"}
-                      </TableCell>
-                      <TableCell className="w-full max-w-0 overflow-hidden text-sm">
-                        <div className="flex min-w-0 items-center gap-2">
-                          <span
-                            className="min-w-0 truncate"
-                            title={formatSaleItemsSummary(sale)}
-                          >
-                            {formatSaleItemsSummary(sale)}
-                          </span>
-                          {sale.voucherCode ? (
+                      <DeliveryAddressCell
+                        address={sale.customer?.address}
+                        title={
+                          sale.customer?.name?.trim()
+                            ? `Address — ${sale.customer.name.trim()}`
+                            : "Address"
+                        }
+                      />
+                      <DeliveryItemsCell
+                        lines={(sale.items ?? []).map(
+                          (item) => `${item.productName} ×${item.quantity}`
+                        )}
+                        extra={
+                          sale.voucherCode ? (
                             <Badge
                               variant="outline"
                               className="shrink-0 text-xs"
                             >
                               {sale.voucherCode}
                             </Badge>
-                          ) : null}
-                        </div>
-                      </TableCell>
+                          ) : null
+                        }
+                      />
                       <TableCell className="whitespace-nowrap text-right tabular-nums font-medium">
                         {formatCurrency(sale.amountDue ?? sale.total)}
                       </TableCell>
