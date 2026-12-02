@@ -7,6 +7,11 @@ service firebase.storage {
         request.auth.token.role in ['master-admin', 'admin'];
     }
 
+    function isOwner() {
+      return request.auth != null &&
+        request.auth.token.role == 'owner';
+    }
+
     // Shared product images (online shop + inventory)
     match /products/{productId}/{fileName} {
       allow read: if true;
@@ -22,7 +27,7 @@ service firebase.storage {
     // Per-branch delivery receipt logos
     match /delivery-receipts/{branchId}/{fileName} {
       allow read: if true;
-      allow write: if isElevatedAdmin();
+      allow write: if isElevatedAdmin() || isOwner();
     }
   }
 }

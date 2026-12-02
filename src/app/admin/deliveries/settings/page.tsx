@@ -56,7 +56,7 @@ function companyEquals(
 }
 
 export default function AdminDeliverySettingsPage() {
-  const { isElevatedAdmin, canViewAllBranches, assignedBranchId } =
+  const { isElevatedAdmin, isOwner, canViewAllBranches, assignedBranchId } =
     useBranchAccess();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [branches, setBranches] = useState<Branch[]>([]);
@@ -275,7 +275,7 @@ export default function AdminDeliverySettingsPage() {
       .finally(() => setDownloading(false));
   };
 
-  const canEdit = isElevatedAdmin && Boolean(selectedBranch);
+  const canEdit = (isElevatedAdmin || isOwner) && Boolean(selectedBranch);
 
   return (
     <div className="space-y-6">
@@ -449,7 +449,7 @@ export default function AdminDeliverySettingsPage() {
                     Leave blank to use the default thank-you line.
                   </p>
                 </div>
-                {isElevatedAdmin ? (
+                {canEdit ? (
                   <div className="flex flex-wrap gap-2">
                     <Button
                       type="button"

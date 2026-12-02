@@ -434,18 +434,28 @@ export function DeliverySalesList({
                       <TableCell className="max-w-[14rem] whitespace-normal text-sm text-muted-foreground">
                         {sale.customer?.address?.trim() || "—"}
                       </TableCell>
-                      <TableCell className="max-w-xs text-sm">
-                        {formatSaleItemsSummary(sale)}
-                        {sale.voucherCode ? (
-                          <Badge variant="outline" className="ml-2 text-xs">
-                            {sale.voucherCode}
-                          </Badge>
-                        ) : null}
+                      <TableCell className="w-full max-w-0 overflow-hidden text-sm">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span
+                            className="min-w-0 truncate"
+                            title={formatSaleItemsSummary(sale)}
+                          >
+                            {formatSaleItemsSummary(sale)}
+                          </span>
+                          {sale.voucherCode ? (
+                            <Badge
+                              variant="outline"
+                              className="shrink-0 text-xs"
+                            >
+                              {sale.voucherCode}
+                            </Badge>
+                          ) : null}
+                        </div>
                       </TableCell>
-                      <TableCell className="text-right tabular-nums font-medium">
+                      <TableCell className="whitespace-nowrap text-right tabular-nums font-medium">
                         {formatCurrency(sale.amountDue ?? sale.total)}
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="whitespace-nowrap text-right">
                         {isReceipts ? (
                           <div className="flex justify-end gap-2">
                             <Button

@@ -172,6 +172,11 @@ const ROLE_SCOPE_ROWS: {
     marks: ["no", "no", "no", "yes"],
   },
   {
+    scope: "Deliveries",
+    note: "Owners can edit receipt company details and record consignment receipts.",
+    marks: ["yes", "yes", "partial", "no"],
+  },
+  {
     scope: "Sales reports",
     note: "Cashiers use Daily cash on their home. Admins can use Reports → Daily cash for any branch.",
     marks: ["yes", "yes", "yes", "partial"],
@@ -404,7 +409,7 @@ function DocsSections({
             <RoleCard
               role="Owner"
               home="/admin"
-              sees="Dashboard, sales reports, stock levels, remaining stocks, price-change history, and price promotions across all branches. View-only on inventory quantities — no stock edits, POS, or most settings."
+              sees="Dashboard, sales reports, deliveries, stock levels, remaining stocks, price-change history, and price promotions across all branches. Owners can edit delivery-receipt company details and record consignment receipts. View-only on other inventory quantities — no POS or most settings."
             />
             <RoleCard
               role="Cashier"

@@ -98,8 +98,9 @@ interface DeliveryLine {
 }
 
 export function ConsignmentDeliveriesPage() {
-  const { canViewAllBranches, assignedBranchId, canEditStock, isElevatedAdmin } =
+  const { canViewAllBranches, assignedBranchId, canEditStock, isOwner } =
     useBranchAccess();
+  const canMakeReceipt = canEditStock || isOwner;
   const user = useAuthStore((s) => s.user);
 
   const [branches, setBranches] = useState<Branch[]>([]);
@@ -435,7 +436,7 @@ export function ConsignmentDeliveriesPage() {
             consignment delivery receipt.
           </p>
         </div>
-        {canEditStock ? (
+        {canMakeReceipt ? (
           <Button type="button" onClick={() => setFormOpen(true)}>
             <Plus className="mr-1.5 h-4 w-4" />
             New consignment delivery
@@ -443,7 +444,7 @@ export function ConsignmentDeliveriesPage() {
         ) : null}
       </div>
 
-      {canEditStock ? (
+      {canMakeReceipt ? (
         <Dialog
           open={formOpen}
           onOpenChange={(open) => {
@@ -463,7 +464,7 @@ export function ConsignmentDeliveriesPage() {
             <DialogHeader className="shrink-0 border-b px-4 py-4 pr-12 sm:px-6">
               <DialogTitle>New consignment delivery</DialogTitle>
               <DialogDescription>
-                {isElevatedAdmin
+                {canViewAllBranches
                   ? "Issue selling variants from any branch to a consignee"
                   : `Issue stock from ${branch?.name ?? "your branch"}`}
               </DialogDescription>
