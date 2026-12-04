@@ -25,13 +25,16 @@ export function canPublishProduct(product: Product): {
   if (product.categoryIds.length === 0) {
     return { ok: false, reason: "Select at least one category" };
   }
-  if (!product.variants.length) {
-    return { ok: false, reason: "At least one variant is required" };
+  const activeVariants = product.variants.filter(
+    (variant) => variant.isArchived !== true
+  );
+  if (!activeVariants.length) {
+    return { ok: false, reason: "At least one active variant is required" };
   }
 
-  for (const variant of product.variants) {
+  for (const variant of activeVariants) {
     if (!Number.isFinite(variant.price) || variant.price < 0) {
-      return { ok: false, reason: "Every variant needs a valid cash price" };
+      return { ok: false, reason: "Every active variant needs a valid cash price" };
     }
     if (
       variant.retailPrice != null &&

@@ -133,6 +133,7 @@ export function buildRemainingStockGroups(input: {
     for (const variant of [...product.variants].sort(
       (a, b) => a.position - b.position || a.sku.localeCompare(b.sku)
     )) {
+      if (variant.isArchived) continue;
       const byBranch: Record<string, number> = {};
       const assigned: Record<string, boolean> = {};
       let total = 0;

@@ -63,7 +63,10 @@ import { normalizeRetailPrice } from "@/lib/product-pricing";
 import { canPublishProduct, productStatusLabel } from "@/lib/products-catalog";
 import { formatProductTags, parseProductTags } from "@/lib/product-tags";
 import { slugify } from "@/lib/slug";
-import { mergeVariantsOnOptionChange, formatVariantLabel } from "@/lib/product-variants";
+import {
+  applyProductOptionsChange,
+  formatVariantLabel,
+} from "@/lib/product-variants";
 import { parseSpecsText } from "@/lib/specs";
 import { useSlugField } from "@/hooks/use-slug-field";
 import { useAuthStore } from "@/stores/auth-store";
@@ -139,8 +142,8 @@ export function ProductFormPage({ productId }: ProductFormPageProps) {
   const { register, getValues } = form;
 
   const handleOptionsChange = (next: ProductOption[]) => {
+    setVariants((prev) => applyProductOptionsChange(options, next, prev));
     setOptions(next);
-    setVariants((prev) => mergeVariantsOnOptionChange(prev, next));
   };
 
   const openVendorDialog = () => {
@@ -619,6 +622,7 @@ export function ProductFormPage({ productId }: ProductFormPageProps) {
           variants={variants}
           options={options}
           images={galleryImages}
+          onOptionsChange={setOptions}
           onChange={(next) => {
             setVariants(next);
             setBranchPrices((prev) => {

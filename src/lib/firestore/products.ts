@@ -206,6 +206,7 @@ export async function createDraftProduct(): Promise<string> {
         optionValues: {},
         imageId: null,
         position: 0,
+        isArchived: false,
       },
     ],
     specsText: "",
@@ -281,6 +282,7 @@ export async function updateProduct(
       price: roundMoney(Math.max(0, Number(variant.price) || 0)),
       retailPrice: normalizeRetailPrice(variant.retailPrice),
       wholesalePrice: normalizeWholesalePrice(variant.wholesalePrice),
+      isArchived: variant.isArchived === true,
     }));
     payload.variants = variants;
     payload.price = getDefaultVariant({ variants }).price;

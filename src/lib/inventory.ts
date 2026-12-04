@@ -83,6 +83,7 @@ export function mergeVariantsWithInventory(
       categories
     );
     for (const variant of product.variants) {
+      if (variant.isArchived) continue;
       const entry = resolveInventoryForVariant(product, variant, inventory);
       const prices = resolveVariantPrices(variant, entry ?? null);
       rows.push({

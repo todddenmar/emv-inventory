@@ -1,8 +1,16 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ChevronsUpDown, Layers } from "lucide-react";
+import {
+  Archive,
+  ArchiveRestore,
+  ChevronsUpDown,
+  Layers,
+  MoreHorizontal,
+  Pencil,
+} from "lucide-react";
 import { toast } from "sonner";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -13,6 +21,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -35,6 +49,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { ProductVariantEditDialog } from "@/components/admin/product-variant-edit-dialog";
 import { cn } from "@/lib/utils";
 import { formatCurrency } from "@/lib/format";
 import { formatVariantLabel } from "@/lib/product-variants";
@@ -58,6 +73,7 @@ interface ProductVariantsEditorProps {
   options: ProductOption[];
   images: ProductImage[];
   onChange: (variants: ProductVariant[]) => void;
+  onOptionsChange?: (options: ProductOption[]) => void;
   disabled?: boolean;
   branches?: Branch[];
   priceScope?: string;
@@ -75,6 +91,7 @@ export function ProductVariantsEditor({
   options,
   images,
   onChange,
+  onOptionsChange,
   disabled,
   branches = [],
   priceScope = DEFAULT_PRICE_SCOPE,
@@ -83,6 +100,7 @@ export function ProductVariantsEditor({
   onBranchPriceChange,
 }: ProductVariantsEditorProps) {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [editingVariantId, setEditingVariantId] = useState<string | null>(null);
   const [selectedBranchIds, setSelectedBranchIds] = useState<string[]>(() =>
     priceScope !== DEFAULT_PRICE_SCOPE ? [priceScope] : []
   );
@@ -128,6 +146,24 @@ export function ProductVariantsEditor({
       )
     );
   };
+
+  const activeVariantCount = variants.filter(
+    (variant) => !variant.isArchived
+  ).length;
+
+  const setVariantArchived = (id: string, isArchived: boolean) => {
+    if (isArchived && activeVariantCount <= 1) {
+      toast.error("Keep at least one active variant");
+      return;
+    }
+    updateVariant(id, { isArchived });
+    if (isArchived) {
+      setSelectedIds((prev) => prev.filter((selectedId) => selectedId !== id));
+    }
+  };
+
+  const editingVariant =
+    variants.find((variant) => variant.id === editingVariantId) ?? null;
 
   const overrideFor = (variantId: string) =>
     viewBranchId ? branchPrices[viewBranchId]?.[variantId] : undefined;
@@ -284,29 +320,82 @@ export function ProductVariantsEditor({
             key={variant.id}
             className={cn(
               "space-y-3 rounded-md border p-3",
-              selected && "border-primary/40 bg-primary/5"
+              selected && "border-primary/40 bg-primary/5",
+              variant.isArchived && "opacity-55"
             )}
           >
             <div className="flex items-start gap-3">
               {variants.length > 1 ? (
                 <Checkbox
                   checked={selected}
-                  disabled={disabled}
+                  disabled={disabled || variant.isArchived}
                   className="mt-0.5"
                   onCheckedChange={() => toggleSelected(variant.id)}
                   aria-label={`Select ${formatVariantLabel(variant, options)}`}
                 />
               ) : null}
-              <p className="font-medium">
-                {formatVariantLabel(variant, options)}
-              </p>
+              <div className="min-w-0 flex-1 space-y-1">
+                <p
+                  className={cn(
+                    "font-medium",
+                    variant.isArchived && "text-muted-foreground"
+                  )}
+                >
+                  {formatVariantLabel(variant, options)}
+                </p>
+                {variant.isArchived ? (
+                  <Badge variant="secondary" className="text-xs">
+                    Archived
+                  </Badge>
+                ) : null}
+              </div>
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="ghost"
+                      className="shrink-0"
+                      disabled={disabled || catalogOnly}
+                    >
+                      <MoreHorizontal className="h-4 w-4" />
+                      <span className="sr-only">Variant actions</span>
+                    </Button>
+                  }
+                />
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem
+                    onClick={() => setEditingVariantId(variant.id)}
+                  >
+                    <Pencil className="h-4 w-4" />
+                    Edit
+                  </DropdownMenuItem>
+                  {variant.isArchived ? (
+                    <DropdownMenuItem
+                      onClick={() => setVariantArchived(variant.id, false)}
+                    >
+                      <ArchiveRestore className="h-4 w-4" />
+                      Restore
+                    </DropdownMenuItem>
+                  ) : (
+                    <DropdownMenuItem
+                      disabled={activeVariantCount <= 1}
+                      onClick={() => setVariantArchived(variant.id, true)}
+                    >
+                      <Archive className="h-4 w-4" />
+                      Archive
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="col-span-2 space-y-1.5">
                 <Label className="text-xs text-muted-foreground">SKU</Label>
                 <SkuField
                   variant={variant}
-                  disabled={disabled || catalogOnly}
+                  disabled={disabled || catalogOnly || variant.isArchived}
                   onChange={(sku) => updateVariant(variant.id, { sku })}
                 />
               </div>
@@ -315,7 +404,7 @@ export function ProductVariantsEditor({
                 {isDefaultScope ? (
                   <CashField
                     variant={variant}
-                    disabled={disabled}
+                    disabled={disabled || variant.isArchived}
                     onChange={(price) => updateVariant(variant.id, { price })}
                   />
                 ) : (
@@ -323,7 +412,7 @@ export function ProductVariantsEditor({
                     variantId={`${viewBranchId}-${variant.id}-cash`}
                     amount={override?.cashPrice ?? null}
                     optional
-                    disabled={disabled || multiBranch}
+                    disabled={disabled || multiBranch || variant.isArchived}
                     placeholder={`Default ${formatCurrency(variant.price)}`}
                     onCommit={(value) =>
                       applyBranchPatch(variant.id, { cashPrice: value })
@@ -336,7 +425,7 @@ export function ProductVariantsEditor({
                 {isDefaultScope ? (
                   <RetailField
                     variant={variant}
-                    disabled={disabled}
+                    disabled={disabled || variant.isArchived}
                     onChange={(retailPrice) =>
                       updateVariant(variant.id, { retailPrice })
                     }
@@ -346,7 +435,7 @@ export function ProductVariantsEditor({
                     variantId={`${viewBranchId}-${variant.id}-retail`}
                     amount={override?.retailPrice ?? null}
                     optional
-                    disabled={disabled || multiBranch}
+                    disabled={disabled || multiBranch || variant.isArchived}
                     placeholder={
                       variant.retailPrice != null
                         ? `Default ${formatCurrency(variant.retailPrice)}`
@@ -366,7 +455,7 @@ export function ProductVariantsEditor({
                 </Label>
                 <WholesaleField
                   variant={variant}
-                  disabled={disabled || catalogOnly}
+                  disabled={disabled || catalogOnly || variant.isArchived}
                   onChange={(wholesalePrice) =>
                     updateVariant(variant.id, { wholesalePrice })
                   }
@@ -377,7 +466,7 @@ export function ProductVariantsEditor({
                 <VariantImageField
                   variant={variant}
                   images={images}
-                  disabled={disabled || catalogOnly}
+                  disabled={disabled || catalogOnly || variant.isArchived}
                   onChange={(imageId) => updateVariant(variant.id, { imageId })}
                 />
               </div>
@@ -402,14 +491,17 @@ export function ProductVariantsEditor({
                   />
                 </TableHead>
               ) : null}
-              <TableHead className={variants.length > 1 ? "w-[13%]" : "w-[14%]"}>
+              <TableHead className={variants.length > 1 ? "w-[12%]" : "w-[13%]"}>
                 Variant
               </TableHead>
-              <TableHead className="w-[15%]">SKU</TableHead>
-              <TableHead className="w-[14%]">Cash</TableHead>
-              <TableHead className="w-[14%]">Retail</TableHead>
-              <TableHead className="w-[14%]">Wholesale</TableHead>
-              <TableHead className="w-[26%]">Image</TableHead>
+              <TableHead className="w-[14%]">SKU</TableHead>
+              <TableHead className="w-[13%]">Cash</TableHead>
+              <TableHead className="w-[13%]">Retail</TableHead>
+              <TableHead className="w-[13%]">Wholesale</TableHead>
+              <TableHead className="w-[24%]">Image</TableHead>
+              <TableHead className="w-12 text-right">
+                <span className="sr-only">Actions</span>
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -420,25 +512,41 @@ export function ProductVariantsEditor({
               <TableRow
                 key={variant.id}
                 data-state={selected ? "selected" : undefined}
-                className={cn(selected && "bg-primary/5")}
+                className={cn(
+                  selected && "bg-primary/5",
+                  variant.isArchived && "opacity-55"
+                )}
               >
                 {variants.length > 1 ? (
                   <TableCell>
                     <Checkbox
                       checked={selected}
-                      disabled={disabled}
+                      disabled={disabled || variant.isArchived}
                       onCheckedChange={() => toggleSelected(variant.id)}
                       aria-label={`Select ${formatVariantLabel(variant, options)}`}
                     />
                   </TableCell>
                 ) : null}
                 <TableCell className="font-medium whitespace-normal">
-                  {formatVariantLabel(variant, options)}
+                  <div className="space-y-1">
+                    <span
+                      className={cn(
+                        variant.isArchived && "text-muted-foreground"
+                      )}
+                    >
+                      {formatVariantLabel(variant, options)}
+                    </span>
+                    {variant.isArchived ? (
+                      <Badge variant="secondary" className="text-xs">
+                        Archived
+                      </Badge>
+                    ) : null}
+                  </div>
                 </TableCell>
                 <TableCell>
                   <SkuField
                     variant={variant}
-                    disabled={disabled || catalogOnly}
+                    disabled={disabled || catalogOnly || variant.isArchived}
                     onChange={(sku) => updateVariant(variant.id, { sku })}
                   />
                 </TableCell>
@@ -446,7 +554,7 @@ export function ProductVariantsEditor({
                   {isDefaultScope ? (
                     <CashField
                       variant={variant}
-                      disabled={disabled}
+                      disabled={disabled || variant.isArchived}
                       onChange={(price) => updateVariant(variant.id, { price })}
                     />
                   ) : (
@@ -454,7 +562,7 @@ export function ProductVariantsEditor({
                       variantId={`${viewBranchId}-${variant.id}-cash`}
                       amount={override?.cashPrice ?? null}
                       optional
-                      disabled={disabled || multiBranch}
+                      disabled={disabled || multiBranch || variant.isArchived}
                       placeholder={`Default ${formatCurrency(variant.price)}`}
                       onCommit={(value) =>
                         applyBranchPatch(variant.id, { cashPrice: value })
@@ -466,7 +574,7 @@ export function ProductVariantsEditor({
                   {isDefaultScope ? (
                     <RetailField
                       variant={variant}
-                      disabled={disabled}
+                      disabled={disabled || variant.isArchived}
                       onChange={(retailPrice) =>
                         updateVariant(variant.id, { retailPrice })
                       }
@@ -476,7 +584,7 @@ export function ProductVariantsEditor({
                       variantId={`${viewBranchId}-${variant.id}-retail`}
                       amount={override?.retailPrice ?? null}
                       optional
-                      disabled={disabled || multiBranch}
+                      disabled={disabled || multiBranch || variant.isArchived}
                       placeholder={
                         variant.retailPrice != null
                           ? `Default ${formatCurrency(variant.retailPrice)}`
@@ -493,7 +601,7 @@ export function ProductVariantsEditor({
                 <TableCell>
                   <WholesaleField
                     variant={variant}
-                    disabled={disabled || catalogOnly}
+                    disabled={disabled || catalogOnly || variant.isArchived}
                     onChange={(wholesalePrice) =>
                       updateVariant(variant.id, { wholesalePrice })
                     }
@@ -503,11 +611,54 @@ export function ProductVariantsEditor({
                   <VariantImageField
                     variant={variant}
                     images={images}
-                    disabled={disabled || catalogOnly}
+                    disabled={disabled || catalogOnly || variant.isArchived}
                     onChange={(imageId) =>
                       updateVariant(variant.id, { imageId })
                     }
                   />
+                </TableCell>
+                <TableCell className="text-right">
+                  <DropdownMenu>
+                    <DropdownMenuTrigger
+                      render={
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          disabled={disabled || catalogOnly}
+                        >
+                          <MoreHorizontal className="h-4 w-4" />
+                          <span className="sr-only">Variant actions</span>
+                        </Button>
+                      }
+                    />
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem
+                        onClick={() => setEditingVariantId(variant.id)}
+                      >
+                        <Pencil className="h-4 w-4" />
+                        Edit
+                      </DropdownMenuItem>
+                      {variant.isArchived ? (
+                        <DropdownMenuItem
+                          onClick={() =>
+                            setVariantArchived(variant.id, false)
+                          }
+                        >
+                          <ArchiveRestore className="h-4 w-4" />
+                          Restore
+                        </DropdownMenuItem>
+                      ) : (
+                        <DropdownMenuItem
+                          disabled={activeVariantCount <= 1}
+                          onClick={() => setVariantArchived(variant.id, true)}
+                        >
+                          <Archive className="h-4 w-4" />
+                          Archive
+                        </DropdownMenuItem>
+                      )}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </TableCell>
               </TableRow>
               );
@@ -515,6 +666,25 @@ export function ProductVariantsEditor({
           </TableBody>
         </Table>
       </div>
+
+      <ProductVariantEditDialog
+        variant={editingVariant}
+        variants={variants}
+        options={options}
+        images={images}
+        open={editingVariant != null}
+        onOpenChange={(open) => {
+          if (!open) setEditingVariantId(null);
+        }}
+        onSave={(next, nextOptions) => {
+          onChange(
+            variants.map((variant) =>
+              variant.id === next.id ? next : variant
+            )
+          );
+          onOptionsChange?.(nextOptions);
+        }}
+      />
     </div>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { Plus, Trash2, ChevronUp, ChevronDown, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Pencil, Plus, Trash2, ChevronUp, ChevronDown, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -12,6 +12,43 @@ interface ProductOptionsEditorProps {
   options: ProductOption[];
   onChange: (options: ProductOption[]) => void;
   disabled?: boolean;
+}
+
+function OptionNameInput({
+  id,
+  value,
+  disabled,
+  onCommit,
+}: {
+  id: string;
+  value: string;
+  disabled?: boolean;
+  onCommit: (name: string) => void;
+}) {
+  const [draft, setDraft] = useState(value);
+
+  useEffect(() => {
+    setDraft(value);
+  }, [value]);
+
+  return (
+    <Input
+      id={id}
+      value={draft}
+      placeholder="e.g. Size"
+      disabled={disabled}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={() => {
+        if (draft === value) return;
+        onCommit(draft);
+      }}
+      onKeyDown={(e) => {
+        if (e.key !== "Enter") return;
+        e.preventDefault();
+        (e.target as HTMLInputElement).blur();
+      }}
+    />
+  );
 }
 
 function OptionValueInput({
@@ -55,6 +92,98 @@ function OptionValueInput({
   );
 }
 
+function EditableOptionValue({
+  value,
+  disabled,
+  existingValues,
+  onRename,
+  onRemove,
+}: {
+  value: string;
+  disabled?: boolean;
+  existingValues: string[];
+  onRename: (next: string) => void;
+  onRemove: () => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(value);
+
+  useEffect(() => {
+    if (!editing) setDraft(value);
+  }, [editing, value]);
+
+  const commit = () => {
+    const trimmed = draft.trim();
+    if (!trimmed || trimmed === value) {
+      setDraft(value);
+      setEditing(false);
+      return;
+    }
+    if (
+      existingValues.some(
+        (other) =>
+          other !== value && other.toLowerCase() === trimmed.toLowerCase()
+      )
+    ) {
+      setDraft(value);
+      setEditing(false);
+      return;
+    }
+    onRename(trimmed);
+    setEditing(false);
+  };
+
+  if (editing) {
+    return (
+      <div className="flex items-center gap-1">
+        <Input
+          value={draft}
+          disabled={disabled}
+          className="h-8 w-36"
+          autoFocus
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              commit();
+            }
+            if (e.key === "Escape") {
+              e.preventDefault();
+              setDraft(value);
+              setEditing(false);
+            }
+          }}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <Badge variant="secondary" className="gap-1 pr-1">
+      <span>{value}</span>
+      <button
+        type="button"
+        className="rounded-full p-0.5 hover:bg-muted"
+        disabled={disabled}
+        onClick={() => setEditing(true)}
+        aria-label={`Edit ${value}`}
+      >
+        <Pencil className="h-3 w-3" />
+      </button>
+      <button
+        type="button"
+        className="rounded-full p-0.5 hover:bg-muted"
+        disabled={disabled}
+        onClick={onRemove}
+        aria-label={`Remove ${value}`}
+      >
+        <X className="h-3 w-3" />
+      </button>
+    </Badge>
+  );
+}
+
 export function ProductOptionsEditor({
   options,
   onChange,
@@ -95,8 +224,21 @@ export function ProductOptionsEditor({
     const trimmed = value.trim();
     if (!trimmed) return;
     const option = options[index];
-    if (option.values.includes(trimmed)) return;
+    if (
+      option.values.some((v) => v.toLowerCase() === trimmed.toLowerCase())
+    ) {
+      return;
+    }
     updateOption(index, { values: [...option.values, trimmed] });
+  };
+
+  const renameValue = (index: number, oldValue: string, nextValue: string) => {
+    const option = options[index];
+    updateOption(index, {
+      values: option.values.map((value) =>
+        value === oldValue ? nextValue : value
+      ),
+    });
   };
 
   const removeValue = (index: number, value: string) => {
@@ -113,6 +255,7 @@ export function ProductOptionsEditor({
           <Label>Options</Label>
           <p className="text-xs text-muted-foreground">
             e.g. Size, Color — variants are generated from all combinations.
+            Use the pencil to rename a value, or X to remove it.
           </p>
         </div>
         <Button
@@ -136,19 +279,16 @@ export function ProductOptionsEditor({
           {options.map((option, index) => (
             <div
               key={index}
-              className="rounded-lg border p-4 space-y-3"
+              className="space-y-3 rounded-lg border p-4"
             >
               <div className="flex items-start gap-2">
                 <div className="flex-1 space-y-2">
                   <Label htmlFor={`option-name-${index}`}>Option name</Label>
-                  <Input
+                  <OptionNameInput
                     id={`option-name-${index}`}
                     value={option.name}
-                    placeholder="e.g. Size"
                     disabled={disabled}
-                    onChange={(e) =>
-                      updateOption(index, { name: e.target.value })
-                    }
+                    onCommit={(name) => updateOption(index, { name })}
                   />
                 </div>
                 <div className="flex gap-1 pt-7">
@@ -188,20 +328,22 @@ export function ProductOptionsEditor({
               <div className="space-y-2">
                 <Label>Values</Label>
                 <div className="flex flex-wrap gap-2">
-                  {option.values.map((value) => (
-                    <Badge key={value} variant="secondary" className="gap-1 pr-1">
-                      {value}
-                      <button
-                        type="button"
-                        className="rounded-full p-0.5 hover:bg-muted"
+                  {option.values.length === 0 ? (
+                    <span className="text-sm text-muted-foreground">
+                      No values yet
+                    </span>
+                  ) : (
+                    option.values.map((value) => (
+                      <EditableOptionValue
+                        key={`${index}-${value}`}
+                        value={value}
                         disabled={disabled}
-                        onClick={() => removeValue(index, value)}
-                        aria-label={`Remove ${value}`}
-                      >
-                        <X className="h-3 w-3" />
-                      </button>
-                    </Badge>
-                  ))}
+                        existingValues={option.values}
+                        onRename={(next) => renameValue(index, value, next)}
+                        onRemove={() => removeValue(index, value)}
+                      />
+                    ))
+                  )}
                 </div>
                 <OptionValueInput
                   disabled={disabled}

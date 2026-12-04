@@ -160,6 +160,7 @@ export function buildVariantsFromImport(
           optionValues: {},
           imageId: null,
           position: 0,
+          isArchived: false,
         },
       ],
     };
@@ -178,6 +179,7 @@ export function buildVariantsFromImport(
           optionValues: {},
           imageId: null,
           position: 0,
+          isArchived: false,
         },
       ],
     };
@@ -201,6 +203,7 @@ export function buildVariantsFromImport(
     optionValues: { [VARIANT_OPTION_NAME]: titles[index] },
     imageId: null,
     position: index,
+    isArchived: false,
   }));
 
   return { options, variants };

@@ -44,7 +44,10 @@ export function generateVariantsFromOptions(
   const combos = cartesianOptionCombos(options);
   if (combos.length === 0) {
     return existing.length > 0
-      ? existing
+      ? existing.map((variant) => ({
+          ...variant,
+          isArchived: variant.isArchived === true,
+        }))
       : [
           {
             id: crypto.randomUUID(),
@@ -55,6 +58,7 @@ export function generateVariantsFromOptions(
             optionValues: {},
             imageId: null,
             position: 0,
+            isArchived: false,
           },
         ];
   }
@@ -78,8 +82,21 @@ export function generateVariantsFromOptions(
       optionValues,
       imageId: prev?.imageId ?? null,
       position: index,
+      isArchived: prev?.isArchived === true,
     };
   });
+}
+
+export function isVariantArchived(
+  variant: Pick<ProductVariant, "isArchived"> | null | undefined
+): boolean {
+  return variant?.isArchived === true;
+}
+
+export function getActiveVariants(
+  product: Pick<Product, "variants">
+): ProductVariant[] {
+  return product.variants.filter((variant) => !isVariantArchived(variant));
 }
 
 export function mergeVariantsOnOptionChange(
@@ -87,6 +104,57 @@ export function mergeVariantsOnOptionChange(
   options: ProductOption[]
 ): ProductVariant[] {
   return generateVariantsFromOptions(options, existing);
+}
+
+/**
+ * Remap variant optionValues when option names/values are renamed by index,
+ * then regenerate the variant grid so SKU/prices stay attached.
+ */
+export function applyProductOptionsChange(
+  previousOptions: ProductOption[],
+  nextOptions: ProductOption[],
+  existing: ProductVariant[]
+): ProductVariant[] {
+  let remapped = existing.map((variant) => ({
+    ...variant,
+    optionValues: { ...variant.optionValues },
+  }));
+
+  const paired = Math.min(previousOptions.length, nextOptions.length);
+  for (let i = 0; i < paired; i++) {
+    const prev = previousOptions[i];
+    const next = nextOptions[i];
+    const prevName = prev.name;
+    const nextName = next.name;
+
+    const valueMap = new Map<string, string>();
+    const valueCount = Math.min(prev.values.length, next.values.length);
+    for (let j = 0; j < valueCount; j++) {
+      if (prev.values[j] !== next.values[j]) {
+        valueMap.set(prev.values[j], next.values[j]);
+      }
+    }
+
+    if (valueMap.size === 0 && prevName === nextName) continue;
+
+    remapped = remapped.map((variant) => {
+      const optionValues = { ...variant.optionValues };
+      if (prevName in optionValues) {
+        let value = optionValues[prevName];
+        if (valueMap.has(value)) value = valueMap.get(value)!;
+        delete optionValues[prevName];
+        if (nextName) optionValues[nextName] = value;
+      } else if (nextName in optionValues && valueMap.size > 0) {
+        const value = optionValues[nextName];
+        if (valueMap.has(value)) {
+          optionValues[nextName] = valueMap.get(value)!;
+        }
+      }
+      return { ...variant, optionValues };
+    });
+  }
+
+  return generateVariantsFromOptions(nextOptions, remapped);
 }
 
 export function findVariantById(
@@ -110,7 +178,8 @@ export function findVariantByOptions(
 }
 
 export function getDefaultVariant(product: Pick<Product, "variants">): ProductVariant {
-  return product.variants[0] ?? {
+  const active = getActiveVariants(product);
+  return active[0] ?? product.variants[0] ?? {
     id: "missing",
     sku: "",
     price: 0,
@@ -119,6 +188,7 @@ export function getDefaultVariant(product: Pick<Product, "variants">): ProductVa
     optionValues: {},
     imageId: null,
     position: 0,
+    isArchived: false,
   };
 }
 
@@ -144,7 +214,9 @@ export function getProductPriceRange(product: Pick<Product, "variants">): {
   min: number;
   max: number;
 } {
-  const prices = product.variants.map((v) => v.price).filter((p) => p >= 0);
+  const prices = getActiveVariants(product)
+    .map((v) => v.price)
+    .filter((p) => p >= 0);
   if (prices.length === 0) return { min: 0, max: 0 };
   return { min: Math.min(...prices), max: Math.max(...prices) };
 }
@@ -169,6 +241,7 @@ export function migrateLegacyProductVariants(
         optionValues: variant.optionValues ?? {},
         imageId: variant.imageId ?? null,
         position: variant.position ?? index,
+        isArchived: variant.isArchived === true,
       })),
     };
   }
@@ -185,6 +258,7 @@ export function migrateLegacyProductVariants(
         optionValues: {},
         imageId: null,
         position: 0,
+        isArchived: false,
       },
     ],
   };

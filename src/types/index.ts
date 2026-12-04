@@ -123,6 +123,8 @@ export interface ProductVariant {
   optionValues: Record<string, string>;
   imageId: string | null;
   position: number;
+  /** Soft-hidden from selling; still kept on the product for restore. */
+  isArchived: boolean;
 }
 
 export interface ProductSpec {
