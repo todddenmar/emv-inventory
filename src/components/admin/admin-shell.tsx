@@ -13,6 +13,7 @@ import { CASHIER_HOME } from "@/lib/post-login-redirect";
 import { BrandLogo } from "@/components/layout/brand-logo";
 import { Badge } from "@/components/ui/badge";
 import { UserMenu } from "@/components/layout/user-menu";
+import { ViewAsBanner } from "@/components/layout/view-as-banner";
 import { useAuthStore } from "@/stores/auth-store";
 
 function CashierHeader() {
@@ -47,8 +48,11 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           <CashierTransferRequestBanner />
           <div className="flex min-h-0 w-full flex-1 flex-col lg:flex-row">
             <CashierSidebar />
-            <div className="flex min-h-0 w-full flex-1 flex-col overflow-auto p-4 pb-[calc(6rem+env(safe-area-inset-bottom))] md:px-6 md:pt-6 lg:p-6 lg:pb-6">
-              {children}
+            <div className="flex min-h-0 w-full flex-1 flex-col">
+              <ViewAsBanner />
+              <div className="flex min-h-0 w-full flex-1 flex-col overflow-auto p-4 pb-[calc(6rem+env(safe-area-inset-bottom))] md:px-6 md:pt-6 lg:p-6 lg:pb-6">
+                {children}
+              </div>
             </div>
           </div>
           <CashierBottomNav />
@@ -62,8 +66,11 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       <AdminHeader />
       <div className="flex w-full flex-1 flex-col lg:flex-row">
         <AdminSidebar />
-        <div className="flex min-h-0 w-full flex-1 flex-col overflow-auto p-4 pb-[calc(6rem+env(safe-area-inset-bottom))] md:px-6 md:pt-6 lg:p-6">
-          {children}
+        <div className="flex min-h-0 w-full flex-1 flex-col">
+          <ViewAsBanner />
+          <div className="flex min-h-0 w-full flex-1 flex-col overflow-auto p-4 pb-[calc(6rem+env(safe-area-inset-bottom))] md:px-6 md:pt-6 lg:p-6">
+            {children}
+          </div>
         </div>
       </div>
       <AdminBottomNav />

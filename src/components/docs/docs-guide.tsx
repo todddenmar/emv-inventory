@@ -177,6 +177,11 @@ const ROLE_SCOPE_ROWS: {
     marks: ["yes", "yes", "partial", "no"],
   },
   {
+    scope: "Invoices and quotations",
+    note: "Owners create, save, and download invoices and quotations from the Documents page. They do not change stock.",
+    marks: ["yes", "yes", "yes", "no"],
+  },
+  {
     scope: "Sales reports",
     note: "Cashiers use Daily cash on their home. Admins can use Reports → Daily cash for any branch.",
     marks: ["yes", "yes", "yes", "partial"],
@@ -409,7 +414,7 @@ function DocsSections({
             <RoleCard
               role="Owner"
               home="/admin"
-              sees="Dashboard, sales reports, deliveries, stock levels, remaining stocks, price-change history, and price promotions across all branches. Owners can edit delivery-receipt company details and record consignment receipts. View-only on other inventory quantities — no POS or most settings."
+              sees="Dashboard, sales reports, deliveries, invoices and quotations, stock levels, remaining stocks, price-change history, and price promotions across all branches. Owners can edit delivery-receipt company details, record consignment receipts, and create invoices and quotations. View-only on other inventory quantities — no POS or most settings."
             />
             <RoleCard
               role="Cashier"

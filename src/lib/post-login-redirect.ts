@@ -41,6 +41,12 @@ export function isOwnerAllowedPath(pathname: string): boolean {
   ) {
     return true;
   }
+  if (
+    pathname === "/admin/documents" ||
+    pathname.startsWith("/admin/documents/")
+  ) {
+    return true;
+  }
   // Stock levels and remaining-stocks guide — not nested tools (stock-in, transfers, etc.).
   if (pathname === "/admin/inventory") {
     return true;
@@ -72,6 +78,7 @@ export function isOwnerNavHref(href: string): boolean {
     href === "/admin/reports" ||
     href === "/admin/sales" ||
     href === "/admin/deliveries" ||
+    href === "/admin/documents" ||
     href === "/admin/inventory" ||
     href === "/admin/inventory/remaining-stocks" ||
     href === "/admin/price-changes" ||

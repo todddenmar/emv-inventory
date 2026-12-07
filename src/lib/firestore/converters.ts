@@ -35,6 +35,7 @@ import type {
   Reseller,
   Consignee,
   ConsignmentDelivery,
+  SalesDocument,
   ResellerTransfer,
   LoyaltyCard,
   SupplierStockIn,
@@ -1414,6 +1415,87 @@ export const consignmentDeliveryConverter: FirestoreDataConverter<ConsignmentDel
       };
     },
   };
+
+function toOptionalDate(
+  value: Timestamp | Date | undefined | null
+): Date | null {
+  if (!value) return null;
+  return toDate(value);
+}
+
+export const salesDocumentConverter: FirestoreDataConverter<SalesDocument> = {
+  toFirestore(entry: SalesDocument): DocumentData {
+    return {
+      number: entry.number,
+      type: entry.type,
+      status: entry.status,
+      branchId: entry.branchId,
+      branchName: entry.branchName,
+      customerName: entry.customerName,
+      customerMobile: entry.customerMobile,
+      customerAddress: entry.customerAddress,
+      items: entry.items,
+      subtotal: entry.subtotal,
+      discount: entry.discount,
+      total: entry.total,
+      notes: entry.notes,
+      terms: entry.terms,
+      issueDate: entry.issueDate,
+      dueDate: entry.dueDate,
+      validUntil: entry.validUntil,
+      sourceQuotationId: entry.sourceQuotationId,
+      convertedInvoiceId: entry.convertedInvoiceId,
+      createdBy: entry.createdBy,
+      createdByName: entry.createdByName,
+      createdAt: entry.createdAt,
+      updatedAt: entry.updatedAt,
+    };
+  },
+  fromFirestore(
+    snapshot: QueryDocumentSnapshot,
+    options: SnapshotOptions
+  ): SalesDocument {
+    const data = snapshot.data(options);
+    const rawItems = (data.items ?? []) as SalesDocument["items"];
+    const type: SalesDocument["type"] =
+      data.type === "quotation" ? "quotation" : "invoice";
+    return {
+      id: snapshot.id,
+      number: data.number ?? snapshot.id,
+      type,
+      status: data.status ?? (type === "quotation" ? "open" : "unpaid"),
+      branchId: data.branchId,
+      branchName: data.branchName ?? "",
+      customerName: data.customerName ?? "",
+      customerMobile: data.customerMobile ?? null,
+      customerAddress: data.customerAddress ?? null,
+      items: rawItems.map((item) => ({
+        productId: item.productId ?? null,
+        variantId: item.variantId ?? null,
+        description: item.description ?? "",
+        sku: item.sku ?? null,
+        quantity: Number(item.quantity) || 0,
+        unit: item.unit?.trim() || "pcs",
+        unitPrice: Number(item.unitPrice) || 0,
+        lineTotal: Number(item.lineTotal) || 0,
+      })),
+      subtotal: Number(data.subtotal) || 0,
+      discount: Number(data.discount) || 0,
+      total: Number(data.total) || 0,
+      notes: data.notes ?? null,
+      terms: data.terms ?? null,
+      issueDate: toDate(data.issueDate ?? data.createdAt),
+      dueDate: toOptionalDate(data.dueDate),
+      validUntil: toOptionalDate(data.validUntil),
+      sourceQuotationId: data.sourceQuotationId ?? null,
+      convertedInvoiceId: data.convertedInvoiceId ?? null,
+      createdBy: data.createdBy,
+      createdByName: data.createdByName ?? null,
+      createdAt: toDate(data.createdAt),
+      updatedAt: toDate(data.updatedAt ?? data.createdAt),
+    };
+  },
+};
 
 export const resellerTransferConverter: FirestoreDataConverter<ResellerTransfer> = {
   toFirestore(entry: ResellerTransfer): DocumentData {

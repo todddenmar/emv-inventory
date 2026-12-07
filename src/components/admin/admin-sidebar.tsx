@@ -20,6 +20,7 @@ import {
   ArrowLeftRight,
   ClipboardCheck,
   Truck,
+  FileText,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useBranchAccess } from "@/hooks/use-branch-access";
@@ -72,6 +73,12 @@ export const adminNavItems = [
     href: "/admin/deliveries",
     label: "Deliveries",
     icon: Truck,
+    masterOnly: false,
+  },
+  {
+    href: "/admin/documents",
+    label: "Documents",
+    icon: FileText,
     masterOnly: false,
   },
   {

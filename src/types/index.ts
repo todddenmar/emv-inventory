@@ -743,6 +743,57 @@ export interface ConsignmentDelivery {
   createdAt: Date;
 }
 
+export type SalesDocumentType = "invoice" | "quotation";
+
+/** Invoice: unpaid | paid | void. Quotation: open | converted | void. */
+export type SalesDocumentStatus =
+  | "unpaid"
+  | "paid"
+  | "open"
+  | "converted"
+  | "void";
+
+export interface SalesDocumentItem {
+  productId: string | null;
+  variantId: string | null;
+  description: string;
+  sku: string | null;
+  quantity: number;
+  unit: string;
+  unitPrice: number;
+  lineTotal: number;
+}
+
+/** Owner-issued invoice or quotation (no stock effect). */
+export interface SalesDocument {
+  id: string;
+  number: string;
+  type: SalesDocumentType;
+  status: SalesDocumentStatus;
+  branchId: string;
+  branchName: string;
+  customerName: string;
+  customerMobile: string | null;
+  customerAddress: string | null;
+  items: SalesDocumentItem[];
+  subtotal: number;
+  discount: number;
+  total: number;
+  notes: string | null;
+  terms: string | null;
+  issueDate: Date;
+  /** Invoices only. */
+  dueDate: Date | null;
+  /** Quotations only. */
+  validUntil: Date | null;
+  sourceQuotationId: string | null;
+  convertedInvoiceId: string | null;
+  createdBy: string;
+  createdByName: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
 export type PricePromotionStatus = "scheduled" | "active" | "ended";
 
 export interface PricePromotionItem {

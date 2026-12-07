@@ -447,6 +447,19 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // Owner-created invoices and quotations (documents only, no stock effect).
+    match /physicalSalesDocuments/{documentId} {
+      allow read: if isOwner() || isElevatedAdmin();
+      allow create: if (isOwner() || isElevatedAdmin()) &&
+        request.resource.data.branchId != null &&
+        request.resource.data.createdBy == request.auth.uid &&
+        request.resource.data.type in ['invoice', 'quotation'];
+      allow update: if (isOwner() || isElevatedAdmin()) &&
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'convertedInvoiceId', 'updatedAt']);
+      allow delete: if false;
+    }
+
     match /physicalLoyaltyCards/{cardId} {
       allow read: if isStaff();
       allow create, update: if isElevatedAdmin();

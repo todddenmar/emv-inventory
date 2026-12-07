@@ -1,7 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { LogOut, LayoutDashboard } from "lucide-react";
+import { Eye, EyeOff, LogOut, LayoutDashboard } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -11,7 +12,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { UserAvatar, formatUserRole } from "@/components/layout/user-avatar";
-import { useAuthStore } from "@/stores/auth-store";
+import { ViewAsDialog } from "@/components/layout/view-as-dialog";
+import { useAuthStore, useIsActualMasterAdmin } from "@/stores/auth-store";
 import { signOutUser } from "@/lib/auth";
 import { isStaffRole } from "@/lib/roles";
 import { toast } from "sonner";
@@ -30,6 +32,9 @@ export function UserMenu({
 }: UserMenuProps) {
   const router = useRouter();
   const user = useAuthStore((s) => s.user);
+  const viewAs = useAuthStore((s) => s.viewAs);
+  const isActualMasterAdmin = useIsActualMasterAdmin();
+  const [viewAsOpen, setViewAsOpen] = useState(false);
 
   const handleSignOut = async () => {
     try {
@@ -47,6 +52,7 @@ export function UserMenu({
   const roleLabel = formatUserRole(user.role, user.isAnonymous);
 
   return (
+    <>
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
@@ -121,6 +127,26 @@ export function UserMenu({
               </DropdownMenuItem>
             </>
           )}
+        {isActualMasterAdmin && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={() => setViewAsOpen(true)}>
+              <Eye className="mr-2 h-4 w-4" />
+              View as role…
+            </DropdownMenuItem>
+            {viewAs && (
+              <DropdownMenuItem
+                onClick={() => {
+                  useAuthStore.getState().setViewAs(null);
+                  router.push("/admin");
+                }}
+              >
+                <EyeOff className="mr-2 h-4 w-4" />
+                Exit view as {formatUserRole(viewAs.role)}
+              </DropdownMenuItem>
+            )}
+          </>
+        )}
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={handleSignOut}>
           <LogOut className="mr-2 h-4 w-4" />
@@ -128,5 +154,9 @@ export function UserMenu({
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+    {isActualMasterAdmin && (
+      <ViewAsDialog open={viewAsOpen} onOpenChange={setViewAsOpen} />
+    )}
+    </>
   );
 }

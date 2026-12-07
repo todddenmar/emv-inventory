@@ -147,7 +147,9 @@ export function CategoryMonthSoldCard({
     setSavingPrefs(true);
     try {
       const saved = await updateTrackedSoldCategoryIds(user.uid, ids);
-      setUser({ ...user, trackedSoldCategoryIds: saved });
+      // Update the real profile; "view as" is re-applied by the store.
+      const actualUser = useAuthStore.getState().actualUser ?? user;
+      setUser({ ...actualUser, trackedSoldCategoryIds: saved });
     } catch (error) {
       console.error(error);
       toast.error("Failed to save tracked categories");

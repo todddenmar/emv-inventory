@@ -20,6 +20,7 @@ export const COLLECTIONS = {
   resellers: "physicalResellers",
   consignees: "physicalConsignees",
   consignmentDeliveries: "physicalConsignmentDeliveries",
+  salesDocuments: "physicalSalesDocuments",
   loyaltyCards: "physicalLoyaltyCards",
   vouchers: "physicalVouchers",
   voucherRedemptions: "physicalVoucherRedemptions",

@@ -138,7 +138,7 @@ export function sampleDeliverySale(branch?: BranchLike | null): PosSale {
   };
 }
 
-function escapeHtml(value: string | number): string {
+export function escapeHtml(value: string | number): string {
   return String(value)
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
@@ -147,7 +147,7 @@ function escapeHtml(value: string | number): string {
     .replace(/'/g, "&#39;");
 }
 
-function formatReceiptDate(date: Date): string {
+export function formatReceiptDate(date: Date): string {
   return new Intl.DateTimeFormat("en-US", {
     month: "short",
     day: "numeric",
@@ -162,7 +162,7 @@ function customerText(
   return sale.customer?.[field]?.trim() || "";
 }
 
-function metaRow(label: string, value: string): string {
+export function metaRow(label: string, value: string): string {
   if (!value) return "";
   return `<tr>
     <td class="meta-label">${escapeHtml(label)}</td>
@@ -256,7 +256,7 @@ function receiptDocumentCss(): string {
   }`;
 }
 
-function companyHeaderHtml(details: DeliveryReceiptCompany): {
+export function companyHeaderHtml(details: DeliveryReceiptCompany): {
   brand: string;
   footer: string;
 } {
@@ -331,7 +331,7 @@ function waitForImages(doc: Document): Promise<void> {
   ]);
 }
 
-function wrapReceiptHtml(title: string, body: string): string {
+export function wrapReceiptHtml(title: string, body: string): string {
   return `<!doctype html>
 <html>
 <head>
@@ -507,7 +507,7 @@ export function buildTransferDeliveryReceiptHtml(
   );
 }
 
-async function printReceiptHtml(
+export async function printReceiptHtml(
   html: string,
   title?: string
 ): Promise<void> {
