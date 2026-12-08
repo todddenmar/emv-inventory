@@ -57,6 +57,10 @@ import {
   normalizeRetailPrice,
   normalizeWholesalePrice,
 } from "@/lib/product-pricing";
+import {
+  sortByCreatedOrName,
+  type ListSortBy,
+} from "@/lib/list-sort";
 import { moneyInputText, parseMoneyInput } from "@/lib/pos-payments";
 import type { Branch, ProductImage, ProductOption, ProductVariant } from "@/types";
 
@@ -101,6 +105,7 @@ export function ProductVariantsEditor({
 }: ProductVariantsEditorProps) {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [editingVariantId, setEditingVariantId] = useState<string | null>(null);
+  const [sortBy, setSortBy] = useState<ListSortBy>("created");
   const [selectedBranchIds, setSelectedBranchIds] = useState<string[]>(() =>
     priceScope !== DEFAULT_PRICE_SCOPE ? [priceScope] : []
   );
@@ -113,6 +118,14 @@ export function ProductVariantsEditor({
   const variantIds = useMemo(
     () => variants.map((variant) => variant.id),
     [variants]
+  );
+
+  const orderedVariants = useMemo(
+    () =>
+      sortByCreatedOrName(variants, sortBy, (variant) =>
+        formatVariantLabel(variant, options)
+      ),
+    [variants, sortBy, options]
   );
 
   const activeSelectedIds = useMemo(() => {
@@ -249,6 +262,24 @@ export function ProductVariantsEditor({
           </p>
         </div>
         <div className="flex w-full min-w-0 flex-col gap-2 sm:w-auto sm:flex-row sm:items-end">
+        {variants.length > 1 ? (
+          <Select
+            value={sortBy}
+            onValueChange={(v) => setSortBy((v as ListSortBy) ?? "created")}
+          >
+            <SelectTrigger className="h-9 w-full sm:w-[10.5rem]">
+              <SelectValue>
+                {(value) =>
+                  value === "name" ? "Order: Name" : "Order: Created"
+                }
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="created">Order: Created</SelectItem>
+              <SelectItem value="name">Order: Name</SelectItem>
+            </SelectContent>
+          </Select>
+        ) : null}
         {showBulkPrices ? (
           <BulkSetPrices
             variantCount={
@@ -312,7 +343,7 @@ export function ProductVariantsEditor({
       ) : null}
 
       <div className="space-y-3 lg:hidden">
-        {variants.map((variant) => {
+        {orderedVariants.map((variant) => {
           const override = overrideFor(variant.id);
           const selected = activeSelectedIds.includes(variant.id);
           return (
@@ -505,7 +536,7 @@ export function ProductVariantsEditor({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {variants.map((variant) => {
+            {orderedVariants.map((variant) => {
               const override = overrideFor(variant.id);
               const selected = activeSelectedIds.includes(variant.id);
               return (

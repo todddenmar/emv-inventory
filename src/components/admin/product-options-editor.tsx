@@ -6,6 +6,17 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  sortByCreatedOrName,
+  type ListSortBy,
+} from "@/lib/list-sort";
 import type { ProductOption } from "@/types";
 
 interface ProductOptionsEditorProps {
@@ -184,11 +195,54 @@ function EditableOptionValue({
   );
 }
 
+function OptionValuesBadges({
+  optionIndex,
+  values,
+  sortBy,
+  disabled,
+  onRename,
+  onRemove,
+}: {
+  optionIndex: number;
+  values: string[];
+  sortBy: ListSortBy;
+  disabled?: boolean;
+  onRename: (value: string, next: string) => void;
+  onRemove: (value: string) => void;
+}) {
+  const ordered = sortByCreatedOrName(values, sortBy, (value) => value);
+
+  if (values.length === 0) {
+    return (
+      <div className="flex flex-wrap gap-2">
+        <span className="text-sm text-muted-foreground">No values yet</span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-wrap gap-2">
+      {ordered.map((value) => (
+        <EditableOptionValue
+          key={`${optionIndex}-${value}`}
+          value={value}
+          disabled={disabled}
+          existingValues={values}
+          onRename={(next) => onRename(value, next)}
+          onRemove={() => onRemove(value)}
+        />
+      ))}
+    </div>
+  );
+}
+
 export function ProductOptionsEditor({
   options,
   onChange,
   disabled,
 }: ProductOptionsEditorProps) {
+  const [valuesSortBy, setValuesSortBy] = useState<ListSortBy>("created");
+
   const addOption = () => {
     onChange([
       ...options,
@@ -326,25 +380,39 @@ export function ProductOptionsEditor({
               </div>
 
               <div className="space-y-2">
-                <Label>Values</Label>
-                <div className="flex flex-wrap gap-2">
-                  {option.values.length === 0 ? (
-                    <span className="text-sm text-muted-foreground">
-                      No values yet
-                    </span>
-                  ) : (
-                    option.values.map((value) => (
-                      <EditableOptionValue
-                        key={`${index}-${value}`}
-                        value={value}
-                        disabled={disabled}
-                        existingValues={option.values}
-                        onRename={(next) => renameValue(index, value, next)}
-                        onRemove={() => removeValue(index, value)}
-                      />
-                    ))
-                  )}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Label>Values</Label>
+                  {option.values.length > 1 ? (
+                    <Select
+                      value={valuesSortBy}
+                      onValueChange={(v) =>
+                        setValuesSortBy((v as ListSortBy) ?? "created")
+                      }
+                    >
+                      <SelectTrigger className="h-8 w-[10.5rem]">
+                        <SelectValue>
+                          {(value) =>
+                            value === "name"
+                              ? "Order: Name"
+                              : "Order: Created"
+                          }
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="created">Order: Created</SelectItem>
+                        <SelectItem value="name">Order: Name</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  ) : null}
                 </div>
+                <OptionValuesBadges
+                  optionIndex={index}
+                  values={option.values}
+                  sortBy={valuesSortBy}
+                  disabled={disabled}
+                  onRename={(value, next) => renameValue(index, value, next)}
+                  onRemove={(value) => removeValue(index, value)}
+                />
                 <OptionValueInput
                   disabled={disabled}
                   onAdd={(value) => addValue(index, value)}
