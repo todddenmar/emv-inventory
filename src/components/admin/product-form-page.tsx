@@ -619,6 +619,7 @@ export function ProductFormPage({ productId }: ProductFormPageProps) {
         />
 
         <ProductVariantsEditor
+          productId={productId}
           variants={variants}
           options={options}
           images={galleryImages}

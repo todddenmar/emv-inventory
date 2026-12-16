@@ -139,11 +139,10 @@ async function fetchInventoryLogsFallback(options: {
     for (const docSnap of snapshot.docs) {
       const log = docSnap.data();
       if (options.range) {
-        if (log.createdAt < options.range.from) {
-          // Further pages are older; stop scanning.
-          return rows.slice(0, options.max);
-        }
-        if (log.createdAt > options.range.to) {
+        if (
+          log.createdAt < options.range.from ||
+          log.createdAt > options.range.to
+        ) {
           continue;
         }
       }
@@ -176,20 +175,36 @@ export async function getInventoryLogs(options?: {
   const max = options?.max ?? (range ? RANGE_FETCH_CAP : 50);
 
   try {
-    return await fetchInventoryLogPages({
+    const rows = await fetchInventoryLogPages({
       branchId: options?.branchId,
       range,
       max,
     });
+    return filterLogsToScope(rows, options?.branchId, range);
   } catch (error) {
     // Fallback when a composite index is missing: scan recent + filter locally.
     console.warn("getInventoryLogs date query failed, using fallback", error);
-    return fetchInventoryLogsFallback({
+    const rows = await fetchInventoryLogsFallback({
       branchId: options?.branchId,
       range,
       max,
     });
+    return filterLogsToScope(rows, options?.branchId, range);
   }
+}
+
+function filterLogsToScope(
+  rows: InventoryLog[],
+  branchId: string | null | undefined,
+  range: { from: Date; to: Date } | null
+): InventoryLog[] {
+  return rows.filter((log) => {
+    if (branchId && log.branchId !== branchId) return false;
+    if (range && (log.createdAt < range.from || log.createdAt > range.to)) {
+      return false;
+    }
+    return true;
+  });
 }
 
 /** Adjustment history for one variant at a branch (Shopify-style). */
@@ -249,6 +264,159 @@ export async function getVariantInventoryLogs(options: {
       .filter((log) => log.variantId === options.variantId)
       .slice(0, max);
   }
+}
+
+function logMatchesVariant(
+  log: InventoryLog,
+  options: { variantId?: string | null; productName?: string | null }
+): boolean {
+  if (options.variantId) {
+    return log.variantId === options.variantId;
+  }
+  if (options.productName) {
+    return log.productName === options.productName;
+  }
+  return false;
+}
+
+/** Adjustment history for one variant in a date window, optionally scoped to a branch. */
+export async function getProductInventoryLogs(options: {
+  productId: string;
+  variantId?: string | null;
+  productName?: string | null;
+  branchId?: string | null;
+  fromDate: string;
+  toDate: string;
+  max?: number;
+}): Promise<InventoryLog[]> {
+  const ref = logsCollection();
+  const max = options.max ?? 2000;
+  if (!options.fromDate || !options.toDate) {
+    return [];
+  }
+  if (!options.variantId && !options.productName) {
+    return [];
+  }
+  const from = options.fromDate <= options.toDate ? options.fromDate : options.toDate;
+  const to = options.fromDate <= options.toDate ? options.toDate : options.fromDate;
+  const range = resolveLogRange({ fromDate: from, toDate: to });
+  if (!range) return [];
+
+  try {
+    const rows: InventoryLog[] = [];
+    let cursor: QueryDocumentSnapshot | null = null;
+    let scanned = 0;
+    const scanCap = Math.max(max * 8, RANGE_FETCH_CAP);
+
+    while (rows.length < max && scanned < scanCap) {
+      const pageLimit = Math.min(PAGE_SIZE, scanCap - scanned);
+      if (pageLimit <= 0) break;
+      const constraints: QueryConstraint[] = [
+        where("productId", "==", options.productId),
+      ];
+      if (options.branchId) {
+        constraints.push(where("branchId", "==", options.branchId));
+      }
+      if (range) {
+        constraints.push(where("createdAt", ">=", range.from));
+        constraints.push(where("createdAt", "<=", range.to));
+      }
+      constraints.push(orderBy("createdAt", "desc"));
+      if (cursor) {
+        constraints.push(startAfter(cursor));
+      }
+      constraints.push(limit(pageLimit));
+
+      const snapshot = await getDocs(query(ref, ...constraints));
+      if (snapshot.empty) break;
+
+      scanned += snapshot.docs.length;
+      for (const docSnap of snapshot.docs) {
+        const log = docSnap.data();
+        if (!logMatchesVariant(log, options)) continue;
+        rows.push(log);
+        if (rows.length >= max) break;
+      }
+      cursor = snapshot.docs[snapshot.docs.length - 1] ?? null;
+      if (snapshot.docs.length < pageLimit) break;
+    }
+
+    return rows;
+  } catch (error) {
+    console.warn(
+      "getProductInventoryLogs query failed, using fallback",
+      error
+    );
+    return fetchProductInventoryLogsFallback({
+      productId: options.productId,
+      variantId: options.variantId,
+      productName: options.productName,
+      branchId: options.branchId,
+      range,
+      max,
+    });
+  }
+}
+
+async function fetchProductInventoryLogsFallback(options: {
+  productId: string;
+  variantId?: string | null;
+  productName?: string | null;
+  branchId?: string | null;
+  range: { from: Date; to: Date } | null;
+  max: number;
+}): Promise<InventoryLog[]> {
+  const ref = logsCollection();
+  const rows: InventoryLog[] = [];
+  let cursor: QueryDocumentSnapshot | null = null;
+  let scanned = 0;
+  const scanCap = Math.max(options.max * 8, RANGE_FETCH_CAP);
+
+  while (rows.length < options.max && scanned < scanCap) {
+    const pageLimit = Math.min(PAGE_SIZE, scanCap - scanned);
+    if (pageLimit <= 0) break;
+
+    const constraints: QueryConstraint[] = [];
+    if (options.branchId) {
+      constraints.push(where("branchId", "==", options.branchId));
+    }
+    constraints.push(orderBy("createdAt", "desc"));
+    if (cursor) {
+      constraints.push(startAfter(cursor));
+    }
+    constraints.push(limit(pageLimit));
+
+    const snapshot = await getDocs(query(ref, ...constraints));
+    if (snapshot.empty) break;
+
+    scanned += snapshot.docs.length;
+    for (const docSnap of snapshot.docs) {
+      const log = docSnap.data();
+      if (options.range) {
+        if (
+          log.createdAt < options.range.from ||
+          log.createdAt > options.range.to
+        ) {
+          continue;
+        }
+      }
+      if (options.branchId && log.branchId !== options.branchId) continue;
+      if (log.productId !== options.productId) continue;
+      if (!logMatchesVariant(log, options)) continue;
+      rows.push(log);
+      if (rows.length >= options.max) break;
+    }
+
+    cursor = snapshot.docs[snapshot.docs.length - 1] ?? null;
+    if (snapshot.docs.length < pageLimit) break;
+
+    if (options.range) {
+      const oldest = snapshot.docs[snapshot.docs.length - 1]?.data();
+      if (oldest && oldest.createdAt < options.range.from) break;
+    }
+  }
+
+  return rows.slice(0, options.max);
 }
 
 export function inventoryLogReasonLabel(reason: InventoryLogReason): string {

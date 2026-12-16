@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { History, Loader2, Undo2 } from "lucide-react";
+import { History, Loader2, MoreHorizontal, Receipt, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -38,17 +38,29 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { TablePagination } from "@/components/admin/table-pagination";
 import { SortableTableHead } from "@/components/admin/sortable-table-head";
+import {
+  ProductAdjustmentHistoryDialog,
+  type ProductAdjustmentHistoryTarget,
+} from "@/components/admin/product-adjustment-history-dialog";
 import { sortRows, useTableSort } from "@/hooks/use-table-sort";
 
 type AdjustmentSortKey = "name" | "change" | "available";
 import { CategoryFilterPanel } from "@/components/admin/category-filter-panel";
-import { SaleInvoiceButton } from "@/components/admin/sale-invoice-dialog";
+import { SaleInvoiceDialog } from "@/components/admin/sale-invoice-dialog";
 import { useBranchAccess } from "@/hooks/use-branch-access";
 import {
+  endOfLocalDay,
   formatDateInputLabel,
   shiftDateInput,
+  startOfLocalDay,
   toDateInputValue,
 } from "@/lib/dates";
 import {
@@ -71,6 +83,7 @@ import {
 import { getProducts } from "@/lib/firestore/products";
 import { formatDate } from "@/lib/format";
 import { paginateItems } from "@/lib/pagination";
+import { formatVariantLabel } from "@/lib/product-variants";
 import type {
   Branch,
   Category,
@@ -127,6 +140,9 @@ export default function AdminAdjustmentHistoryPage() {
     useBranchAccess();
   const [undoTarget, setUndoTarget] = useState<InventoryLog | null>(null);
   const [undoing, setUndoing] = useState(false);
+  const [invoiceSaleId, setInvoiceSaleId] = useState<string | null>(null);
+  const [productHistoryTarget, setProductHistoryTarget] =
+    useState<ProductAdjustmentHistoryTarget | null>(null);
   const initial = applyPreset("today");
 
   const [branches, setBranches] = useState<Branch[]>([]);
@@ -226,19 +242,47 @@ export default function AdminAdjustmentHistoryPage() {
       logs,
       allowedProductIds
     );
+    const rangeFrom = startOfLocalDay(effectiveFrom);
+    const rangeTo = endOfLocalDay(effectiveTo);
     const q = search.trim().toLowerCase();
+    const productsById = new Map(products.map((product) => [product.id, product]));
     return categoryFiltered.filter((log) => {
+      if (scopeBranchId && log.branchId !== scopeBranchId) return false;
+      if (log.createdAt < rangeFrom || log.createdAt > rangeTo) return false;
       const matchesReason =
         reasonFilter === "all" || log.reason === reasonFilter;
-      const matchesSearch =
-        !q ||
-        (log.productName ?? "").toLowerCase().includes(q) ||
-        (log.branchName ?? "").toLowerCase().includes(q) ||
-        (log.performedByName ?? "").toLowerCase().includes(q) ||
-        (log.referenceLabel ?? "").toLowerCase().includes(q);
-      return matchesReason && matchesSearch;
+      if (!matchesReason) return false;
+      if (!q) return true;
+      const product = productsById.get(log.productId);
+      const variant = product?.variants.find((row) => row.id === log.variantId);
+      const variantLabel =
+        product && variant
+          ? formatVariantLabel(variant, product.options)
+          : "";
+      const haystack = [
+        log.productName,
+        log.branchName,
+        log.performedByName,
+        log.referenceLabel,
+        product?.name,
+        variantLabel,
+        variant?.sku,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(q);
     });
-  }, [logs, reasonFilter, search, products, selectedCategoryIds]);
+  }, [
+    logs,
+    reasonFilter,
+    search,
+    products,
+    selectedCategoryIds,
+    scopeBranchId,
+    effectiveFrom,
+    effectiveTo,
+  ]);
 
   const { sort, toggleSort } = useTableSort<AdjustmentSortKey>();
 
@@ -348,7 +392,7 @@ export default function AdminAdjustmentHistoryPage() {
             Inventory movements
           </CardTitle>
           <CardDescription>
-            Showing up to 500 entries for {periodLabel}
+            Stock changes for {periodLabel}
             {scopeBranchId
               ? ` · ${branches.find((b) => b.id === scopeBranchId)?.name ?? "this branch"}`
               : " · all branches"}
@@ -598,23 +642,65 @@ export default function AdminAdjustmentHistoryPage() {
                           {log.previousStock} → {log.newStock}
                         </TableCell>
                         <TableCell className="text-right">
-                          <div className="flex items-center justify-end gap-1">
-                            {inventoryLogLinksToSale(log.reason) && log.referenceId ? (
-                              <SaleInvoiceButton saleId={log.referenceId} />
-                            ) : null}
-                            {isElevatedAdmin && canUndoInventoryLog(log) ? (
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                className="h-8 gap-1 px-2 text-xs"
-                                onClick={() => setUndoTarget(log)}
+                          <DropdownMenu>
+                            <DropdownMenuTrigger
+                              render={
+                                <Button
+                                  type="button"
+                                  size="icon"
+                                  variant="ghost"
+                                  className="h-8 w-8"
+                                >
+                                  <MoreHorizontal className="h-4 w-4" />
+                                  <span className="sr-only">Row actions</span>
+                                </Button>
+                              }
+                            />
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuItem
+                                onClick={() =>
+                                  setProductHistoryTarget({
+                                    productId: log.productId,
+                                    variantId: log.variantId,
+                                    productName:
+                                      log.productName ?? log.productId,
+                                    branchId: scopeBranchId,
+                                    branchName: scopeBranchId
+                                      ? (log.branchName ??
+                                        branches.find(
+                                          (b) => b.id === scopeBranchId
+                                        )?.name ??
+                                        null)
+                                      : null,
+                                    fromDate: effectiveFrom,
+                                    toDate: effectiveTo,
+                                  })
+                                }
                               >
-                                <Undo2 className="h-3.5 w-3.5" />
-                                Undo
-                              </Button>
-                            ) : null}
-                          </div>
+                                <History className="h-4 w-4" />
+                                View variant adjustments
+                              </DropdownMenuItem>
+                              {inventoryLogLinksToSale(log.reason) &&
+                              log.referenceId ? (
+                                <DropdownMenuItem
+                                  onClick={() =>
+                                    setInvoiceSaleId(log.referenceId)
+                                  }
+                                >
+                                  <Receipt className="h-4 w-4" />
+                                  View invoice
+                                </DropdownMenuItem>
+                              ) : null}
+                              {isElevatedAdmin && canUndoInventoryLog(log) ? (
+                                <DropdownMenuItem
+                                  onClick={() => setUndoTarget(log)}
+                                >
+                                  <Undo2 className="h-4 w-4" />
+                                  Undo
+                                </DropdownMenuItem>
+                              ) : null}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
                         </TableCell>
                       </TableRow>
                     ))
@@ -633,6 +719,23 @@ export default function AdminAdjustmentHistoryPage() {
           )}
         </CardContent>
       </Card>
+
+      <ProductAdjustmentHistoryDialog
+        target={productHistoryTarget}
+        open={productHistoryTarget != null}
+        onOpenChange={(open) => {
+          if (!open) setProductHistoryTarget(null);
+        }}
+      />
+
+      <SaleInvoiceDialog
+        sale={null}
+        saleId={invoiceSaleId}
+        open={invoiceSaleId != null}
+        onOpenChange={(open) => {
+          if (!open) setInvoiceSaleId(null);
+        }}
+      />
 
       <AlertDialog
         open={undoTarget != null}

@@ -106,9 +106,49 @@ export function mergeVariantsOnOptionChange(
   return generateVariantsFromOptions(options, existing);
 }
 
+export interface VariantStockMove {
+  fromVariantId: string;
+  toVariantId: string;
+  label: string;
+}
+
 /**
- * Remap variant optionValues when option names/values are renamed by index,
- * then regenerate the variant grid so SKU/prices stay attached.
+ * When an option edit keeps a variant id but gives that id a new label,
+ * stock still belongs to the previous label. Move it to the variant that
+ * now carries that previous label.
+ */
+export function planVariantStockMoves(
+  previous: ProductVariant[],
+  next: ProductVariant[],
+  options: ProductOption[] = []
+): VariantStockMove[] {
+  const nextById = new Map(next.map((variant) => [variant.id, variant]));
+  const nextByKey = new Map(
+    next.map((variant) => [optionValuesKey(variant.optionValues), variant])
+  );
+  const moves: VariantStockMove[] = [];
+
+  for (const variant of previous) {
+    const previousKey = optionValuesKey(variant.optionValues);
+    const sameId = nextById.get(variant.id);
+    const sameLabel = nextByKey.get(previousKey);
+    if (sameId && optionValuesKey(sameId.optionValues) === previousKey) {
+      continue;
+    }
+    if (!sameLabel || sameLabel.id === variant.id) continue;
+    moves.push({
+      fromVariantId: variant.id,
+      toVariantId: sameLabel.id,
+      label: formatVariantLabel(variant, options),
+    });
+  }
+
+  return moves;
+}
+
+/**
+ * Remap variant optionValues when an option value is renamed in place,
+ * then regenerate the variant grid so SKU, prices, and ids stay attached.
  */
 export function applyProductOptionsChange(
   previousOptions: ProductOption[],
@@ -128,11 +168,17 @@ export function applyProductOptionsChange(
     const nextName = next.name;
 
     const valueMap = new Map<string, string>();
+    const nextValues = new Set(next.values);
+    const prevValues = new Set(prev.values);
     const valueCount = Math.min(prev.values.length, next.values.length);
     for (let j = 0; j < valueCount; j++) {
-      if (prev.values[j] !== next.values[j]) {
-        valueMap.set(prev.values[j], next.values[j]);
-      }
+      const previousValue = prev.values[j];
+      const nextValue = next.values[j];
+      if (!previousValue || !nextValue || previousValue === nextValue) continue;
+      // Keep the variant id with its current label when values were reordered
+      // or a still-present value only moved to another position.
+      if (nextValues.has(previousValue) || prevValues.has(nextValue)) continue;
+      valueMap.set(previousValue, nextValue);
     }
 
     if (valueMap.size === 0 && prevName === nextName) continue;

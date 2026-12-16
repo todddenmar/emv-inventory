@@ -8,6 +8,7 @@ import {
   Layers,
   MoreHorizontal,
   Pencil,
+  Warehouse,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -50,6 +51,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { ProductVariantEditDialog } from "@/components/admin/product-variant-edit-dialog";
+import { VariantBranchStocksDialog } from "@/components/admin/variant-branch-stocks-dialog";
 import { cn } from "@/lib/utils";
 import { formatCurrency } from "@/lib/format";
 import { formatVariantLabel } from "@/lib/product-variants";
@@ -73,6 +75,7 @@ export type BranchPriceOverrides = Record<
 >;
 
 interface ProductVariantsEditorProps {
+  productId: string;
   variants: ProductVariant[];
   options: ProductOption[];
   images: ProductImage[];
@@ -91,6 +94,7 @@ interface ProductVariantsEditorProps {
 }
 
 export function ProductVariantsEditor({
+  productId,
   variants,
   options,
   images,
@@ -105,6 +109,7 @@ export function ProductVariantsEditor({
 }: ProductVariantsEditorProps) {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [editingVariantId, setEditingVariantId] = useState<string | null>(null);
+  const [stocksVariantId, setStocksVariantId] = useState<string | null>(null);
   const [sortBy, setSortBy] = useState<ListSortBy>("created");
   const [selectedBranchIds, setSelectedBranchIds] = useState<string[]>(() =>
     priceScope !== DEFAULT_PRICE_SCOPE ? [priceScope] : []
@@ -177,6 +182,8 @@ export function ProductVariantsEditor({
 
   const editingVariant =
     variants.find((variant) => variant.id === editingVariantId) ?? null;
+  const stocksVariant =
+    variants.find((variant) => variant.id === stocksVariantId) ?? null;
 
   const overrideFor = (variantId: string) =>
     viewBranchId ? branchPrices[viewBranchId]?.[variantId] : undefined;
@@ -380,46 +387,58 @@ export function ProductVariantsEditor({
                   </Badge>
                 ) : null}
               </div>
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  render={
-                    <Button
-                      type="button"
-                      size="icon"
-                      variant="ghost"
-                      className="shrink-0"
-                      disabled={disabled || catalogOnly}
-                    >
-                      <MoreHorizontal className="h-4 w-4" />
-                      <span className="sr-only">Variant actions</span>
-                    </Button>
-                  }
-                />
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem
-                    onClick={() => setEditingVariantId(variant.id)}
-                  >
-                    <Pencil className="h-4 w-4" />
-                    Edit
-                  </DropdownMenuItem>
-                  {variant.isArchived ? (
+              <div className="flex shrink-0 items-center gap-1">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-8"
+                  onClick={() => setStocksVariantId(variant.id)}
+                >
+                  <Warehouse className="h-4 w-4" />
+                  Stocks
+                </Button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    render={
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        className="shrink-0"
+                        disabled={disabled || catalogOnly}
+                      >
+                        <MoreHorizontal className="h-4 w-4" />
+                        <span className="sr-only">Variant actions</span>
+                      </Button>
+                    }
+                  />
+                  <DropdownMenuContent align="end">
                     <DropdownMenuItem
-                      onClick={() => setVariantArchived(variant.id, false)}
+                      onClick={() => setEditingVariantId(variant.id)}
                     >
-                      <ArchiveRestore className="h-4 w-4" />
-                      Restore
+                      <Pencil className="h-4 w-4" />
+                      Edit
                     </DropdownMenuItem>
-                  ) : (
-                    <DropdownMenuItem
-                      disabled={activeVariantCount <= 1}
-                      onClick={() => setVariantArchived(variant.id, true)}
-                    >
-                      <Archive className="h-4 w-4" />
-                      Archive
-                    </DropdownMenuItem>
-                  )}
-                </DropdownMenuContent>
-              </DropdownMenu>
+                    {variant.isArchived ? (
+                      <DropdownMenuItem
+                        onClick={() => setVariantArchived(variant.id, false)}
+                      >
+                        <ArchiveRestore className="h-4 w-4" />
+                        Restore
+                      </DropdownMenuItem>
+                    ) : (
+                      <DropdownMenuItem
+                        disabled={activeVariantCount <= 1}
+                        onClick={() => setVariantArchived(variant.id, true)}
+                      >
+                        <Archive className="h-4 w-4" />
+                        Archive
+                      </DropdownMenuItem>
+                    )}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="col-span-2 space-y-1.5">
@@ -508,7 +527,7 @@ export function ProductVariantsEditor({
       </div>
 
       <div className="hidden overflow-hidden rounded-md border lg:block">
-        <Table className="min-w-[60rem] table-fixed">
+        <Table className="min-w-[68rem] table-fixed">
           <TableHeader>
             <TableRow>
               {variants.length > 1 ? (
@@ -530,7 +549,7 @@ export function ProductVariantsEditor({
               <TableHead className="w-[13%]">Retail</TableHead>
               <TableHead className="w-[13%]">Wholesale</TableHead>
               <TableHead className="w-[24%]">Image</TableHead>
-              <TableHead className="w-12 text-right">
+              <TableHead className="w-[9.5rem] text-right">
                 <span className="sr-only">Actions</span>
               </TableHead>
             </TableRow>
@@ -649,47 +668,59 @@ export function ProductVariantsEditor({
                   />
                 </TableCell>
                 <TableCell className="text-right">
-                  <DropdownMenu>
-                    <DropdownMenuTrigger
-                      render={
-                        <Button
-                          type="button"
-                          size="icon"
-                          variant="ghost"
-                          disabled={disabled || catalogOnly}
-                        >
-                          <MoreHorizontal className="h-4 w-4" />
-                          <span className="sr-only">Variant actions</span>
-                        </Button>
-                      }
-                    />
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem
-                        onClick={() => setEditingVariantId(variant.id)}
-                      >
-                        <Pencil className="h-4 w-4" />
-                        Edit
-                      </DropdownMenuItem>
-                      {variant.isArchived ? (
+                  <div className="flex items-center justify-end gap-1">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="h-8"
+                      onClick={() => setStocksVariantId(variant.id)}
+                    >
+                      <Warehouse className="h-4 w-4" />
+                      Stocks
+                    </Button>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger
+                        render={
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            disabled={disabled || catalogOnly}
+                          >
+                            <MoreHorizontal className="h-4 w-4" />
+                            <span className="sr-only">Variant actions</span>
+                          </Button>
+                        }
+                      />
+                      <DropdownMenuContent align="end">
                         <DropdownMenuItem
-                          onClick={() =>
-                            setVariantArchived(variant.id, false)
-                          }
+                          onClick={() => setEditingVariantId(variant.id)}
                         >
-                          <ArchiveRestore className="h-4 w-4" />
-                          Restore
+                          <Pencil className="h-4 w-4" />
+                          Edit
                         </DropdownMenuItem>
-                      ) : (
-                        <DropdownMenuItem
-                          disabled={activeVariantCount <= 1}
-                          onClick={() => setVariantArchived(variant.id, true)}
-                        >
-                          <Archive className="h-4 w-4" />
-                          Archive
-                        </DropdownMenuItem>
-                      )}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
+                        {variant.isArchived ? (
+                          <DropdownMenuItem
+                            onClick={() =>
+                              setVariantArchived(variant.id, false)
+                            }
+                          >
+                            <ArchiveRestore className="h-4 w-4" />
+                            Restore
+                          </DropdownMenuItem>
+                        ) : (
+                          <DropdownMenuItem
+                            disabled={activeVariantCount <= 1}
+                            onClick={() => setVariantArchived(variant.id, true)}
+                          >
+                            <Archive className="h-4 w-4" />
+                            Archive
+                          </DropdownMenuItem>
+                        )}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
                 </TableCell>
               </TableRow>
               );
@@ -697,6 +728,19 @@ export function ProductVariantsEditor({
           </TableBody>
         </Table>
       </div>
+
+      <VariantBranchStocksDialog
+        productId={productId}
+        variant={stocksVariant}
+        variantLabel={
+          stocksVariant ? formatVariantLabel(stocksVariant, options) : ""
+        }
+        variantCount={variants.length}
+        open={stocksVariant != null}
+        onOpenChange={(open) => {
+          if (!open) setStocksVariantId(null);
+        }}
+      />
 
       <ProductVariantEditDialog
         variant={editingVariant}

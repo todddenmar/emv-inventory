@@ -11,7 +11,10 @@ import {
 import { getClientDb } from "@/lib/firebase";
 import { COLLECTIONS } from "@/lib/firestore/collections";
 import { branchInventoryConverter } from "@/lib/firestore/converters";
-import { defaultVariantId } from "@/lib/product-variants";
+import {
+  defaultVariantId,
+  type VariantStockMove,
+} from "@/lib/product-variants";
 import { normalizeRetailPrice } from "@/lib/product-pricing";
 import { roundMoney } from "@/lib/pos-payments";
 import {
@@ -321,6 +324,155 @@ export function buildVariantStockMap(
   inventory: BranchInventory[]
 ): Record<string, number> {
   return Object.fromEntries(inventory.map((i) => [i.variantId, i.stock]));
+}
+
+/**
+ * Move stock when an option edit leaves a variant id on a different label.
+ * Uses one snapshot per branch so chained label shifts do not double-count.
+ */
+export async function applyVariantStockMoves(input: {
+  productId: string;
+  productName: string;
+  moves: VariantStockMove[];
+  performedBy: string;
+  performedByName?: string | null;
+}): Promise<void> {
+  if (input.moves.length === 0) return;
+
+  const rows = await getInventoryForProduct(input.productId);
+  const branchIds = [...new Set(rows.map((row) => row.branchId))];
+  const db = getClientDb();
+
+  for (const branchId of branchIds) {
+    const branchRows = rows.filter((row) => row.branchId === branchId);
+    const refs = new Map(
+      branchRows.map((row) => [
+        row.variantId,
+        doc(
+          db,
+          COLLECTIONS.branchInventory,
+          inventoryDocId(branchId, row.variantId)
+        ).withConverter(branchInventoryConverter),
+      ])
+    );
+
+    for (const move of input.moves) {
+      if (!refs.has(move.toVariantId)) {
+        refs.set(
+          move.toVariantId,
+          doc(
+            db,
+            COLLECTIONS.branchInventory,
+            inventoryDocId(branchId, move.toVariantId)
+          ).withConverter(branchInventoryConverter)
+        );
+      }
+    }
+
+    await runTransaction(db, async (tx) => {
+      const snaps = new Map<string, Awaited<ReturnType<typeof tx.get>>>();
+      for (const [variantId, ref] of refs) {
+        snaps.set(variantId, await tx.get(ref));
+      }
+
+      const stockById = new Map<string, number>();
+      for (const [variantId, snap] of snaps) {
+        stockById.set(
+          variantId,
+          snap.exists()
+            ? ((snap.data() as BranchInventory | undefined)?.stock ?? 0)
+            : 0
+        );
+      }
+
+      const nextStock = new Map(stockById);
+      const applied: Array<
+        VariantStockMove & {
+          quantity: number;
+          fromBefore: number;
+          toBefore: number;
+        }
+      > = [];
+      for (const move of input.moves) {
+        const quantity = stockById.get(move.fromVariantId) ?? 0;
+        if (quantity <= 0) continue;
+        const fromBefore = nextStock.get(move.fromVariantId) ?? 0;
+        const toBefore = nextStock.get(move.toVariantId) ?? 0;
+        nextStock.set(move.fromVariantId, fromBefore - quantity);
+        nextStock.set(move.toVariantId, toBefore + quantity);
+        applied.push({ ...move, quantity, fromBefore, toBefore });
+      }
+      if (applied.length === 0) return;
+
+      for (const [variantId, stock] of nextStock) {
+        if (stock === (stockById.get(variantId) ?? 0)) continue;
+        const ref = refs.get(variantId);
+        const snap = snaps.get(variantId);
+        if (!ref) continue;
+        if (snap?.exists()) {
+          tx.update(ref, {
+            stock,
+            variantId,
+            productId: input.productId,
+            isSelling: true,
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          tx.set(ref, {
+            id: inventoryDocId(branchId, variantId),
+            branchId,
+            productId: input.productId,
+            variantId,
+            stock,
+            lowStockThreshold: 5,
+            isSelling: true,
+            cashPrice: null,
+            retailPrice: null,
+            updatedAt: serverTimestamp(),
+          });
+        }
+      }
+
+      for (const move of applied) {
+        const productName = `${input.productName} — ${move.label}`;
+        const referenceLabel = "Variant stock moved after option edit";
+        tx.set(doc(collection(db, COLLECTIONS.inventoryLogs)), {
+          branchId,
+          branchName: null,
+          productId: input.productId,
+          variantId: move.fromVariantId,
+          productName,
+          delta: -move.quantity,
+          previousStock: move.fromBefore,
+          newStock: move.fromBefore - move.quantity,
+          reason: "manual_adjustment",
+          referenceId: null,
+          referenceLabel,
+          performedBy: input.performedBy,
+          performedByName: input.performedByName ?? null,
+          createdAt: serverTimestamp(),
+        });
+        tx.set(doc(collection(db, COLLECTIONS.inventoryLogs)), {
+          branchId,
+          branchName: null,
+          productId: input.productId,
+          variantId: move.toVariantId,
+          productName,
+          delta: move.quantity,
+          previousStock: move.toBefore,
+          newStock: move.toBefore + move.quantity,
+          reason: "manual_adjustment",
+          referenceId: null,
+          referenceLabel,
+          performedBy: input.performedBy,
+          performedByName: input.performedByName ?? null,
+          createdAt: serverTimestamp(),
+        });
+      }
+    });
+  }
+
+  invalidateInventoryCaches();
 }
 
 export async function getInventoryForProduct(

@@ -27,7 +27,11 @@ import {
   normalizeRetailPrice,
   normalizeWholesalePrice,
 } from "@/lib/product-pricing";
-import { getDefaultVariant } from "@/lib/product-variants";
+import {
+  getDefaultVariant,
+  planVariantStockMoves,
+} from "@/lib/product-variants";
+import { applyVariantStockMoves } from "@/lib/firestore/inventory";
 import {
   cachedRead,
   invalidateReadCache,
@@ -295,6 +299,23 @@ export async function updateProduct(
         data.slug ?? existing.slug,
         id
       );
+    }
+  }
+
+  if (existing && data.variants) {
+    const moves = planVariantStockMoves(
+      existing.variants,
+      payload.variants as ProductVariant[],
+      data.options ?? existing.options
+    );
+    if (moves.length > 0) {
+      await applyVariantStockMoves({
+        productId: id,
+        productName: data.name ?? existing.name,
+        moves,
+        performedBy: actor?.performedBy ?? "system",
+        performedByName: actor?.performedByName ?? null,
+      });
     }
   }
 
