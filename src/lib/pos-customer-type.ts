@@ -61,18 +61,17 @@ export function requiresPosCustomerName(
   type: PosCustomerType,
   isDelivery = false
 ): boolean {
-  return (
-    requiresPosCustomerDetails(type, isDelivery) ||
-    type === "co_owner" ||
-    type === "backjob"
-  );
+  return requiresPosCustomerDetails(type, isDelivery) || type === "co_owner";
 }
 
 export function isNonRevenueCustomerType(
   type: PosCustomerType | null | undefined
 ): boolean {
   return (
-    type === "warranty" || type === "replacement" || type === "co_owner"
+    type === "warranty" ||
+    type === "replacement" ||
+    type === "co_owner" ||
+    type === "backjob"
   );
 }
 
@@ -82,5 +81,6 @@ export function nonRevenueCustomerTypeNote(
   if (type === "warranty") return "WARRANTY";
   if (type === "replacement") return "REPLACEMENT";
   if (type === "co_owner") return "C/O OWNER";
+  if (type === "backjob") return "BACKJOB";
   return null;
 }

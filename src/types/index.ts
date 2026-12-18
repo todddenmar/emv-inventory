@@ -383,7 +383,7 @@ export type PosCustomerType =
   | "replacement"
   /** Owner giveaway to a friend — no charge; note who the owner is. */
   | "co_owner"
-  /** Returned job. Charged, and the customer name is required. */
+  /** Returned job. No charge and no customer details, same as warranty. */
   | "backjob";
 
 export type PaymentAccountType = "ewallet" | "bank_transfer";

@@ -488,9 +488,9 @@ function DocsSections({
               <strong>C/O Owner</strong>, or <strong>Backjob</strong>. Check{" "}
               <strong>For delivery</strong> when the order should be delivered —
               that adds the sale to Deliveries and a delivery receipt. Warranty,
-              replacement, and C/O Owner receipts still deduct stock and appear
-              on sales reports with no peso value. They have no charge at
-              checkout. Backjob is charged and needs a customer name.
+              replacement, C/O Owner, and Backjob receipts still deduct stock
+              and appear on sales reports with no peso value. They have no
+              charge at checkout. Backjob does not ask for customer details.
             </li>
             <li>
               Freebies, vouchers, resellers, and payment accounts are configured
