@@ -96,16 +96,44 @@ function SyncVariantBranchesForm({
     target.variantLabel === "Default"
       ? target.productName
       : `${target.productName} — ${target.variantLabel}`;
+  const selectedBranches = branches.filter((branch) =>
+    selectedIds.includes(branch.id)
+  );
 
   return (
     <DialogContent className="sm:max-w-md" showCloseButton={!saving}>
       <DialogHeader>
-        <DialogTitle>Sync to branches</DialogTitle>
+        <DialogTitle>Confirm sync</DialogTitle>
         <DialogDescription>
-          Enable “{titleLabel}” for POS on the selected branches. This does not
-          change stock — receive quantity after syncing.
+          Sync “{titleLabel}” to the branches you select. Confirm only if you
+          want those branches to start selling this variant.
         </DialogDescription>
       </DialogHeader>
+
+      <div className="space-y-2 rounded-md border bg-muted/40 p-3 text-sm">
+        <p className="font-medium">What sync does</p>
+        <ul className="list-disc space-y-1 pl-4 text-muted-foreground">
+          <li>
+            Turns this variant on for each selected branch, so it can be sold
+            in POS, received in stock in, and transferred.
+          </li>
+          <li>Leaves the current quantity unchanged.</li>
+          <li>
+            Creates a stock record at 0 when the branch does not have one yet.
+          </li>
+          <li>Does not add stock. Receive or transfer quantity after syncing.</li>
+        </ul>
+        {selectedBranches.length > 0 ? (
+          <p className="text-muted-foreground">
+            Selected:{" "}
+            {selectedBranches
+              .map((branch) => `${branch.name} (${branch.code})`)
+              .join(", ")}
+          </p>
+        ) : (
+          <p className="text-muted-foreground">Select at least one branch.</p>
+        )}
+      </div>
 
       <div className="flex gap-2">
         <Button

@@ -484,11 +484,13 @@ function DocsSections({
             <li>
               At checkout, set <strong>Customer type</strong> to{" "}
               <strong>Walk in</strong>, <strong>Reservation</strong>,{" "}
-              <strong>Warranty</strong>, or <strong>Replacement</strong>. Check{" "}
+              <strong>Warranty</strong>, <strong>Replacement</strong>,{" "}
+              <strong>C/O Owner</strong>, or <strong>Backjob</strong>. Check{" "}
               <strong>For delivery</strong> when the order should be delivered —
-              that adds the sale to Deliveries and a delivery receipt. Warranty
-              and replacement receipts still deduct stock and appear on sales
-              reports with no peso value. They have no charge at checkout.
+              that adds the sale to Deliveries and a delivery receipt. Warranty,
+              replacement, and C/O Owner receipts still deduct stock and appear
+              on sales reports with no peso value. They have no charge at
+              checkout. Backjob is charged and needs a customer name.
             </li>
             <li>
               Freebies, vouchers, resellers, and payment accounts are configured
@@ -516,7 +518,8 @@ function DocsSections({
                 <tr>
                   <td className="px-4 py-3 font-medium">Stock levels</td>
                   <td className="px-4 py-3 text-[#2a3140]">
-                    See and edit quantity on hand per selling variant. Low-stock
+                    See and edit quantity on hand per selling variant. Unsynced
+                    variants appear here so an admin can sync them. Low-stock
                     warnings use each category’s threshold.
                   </td>
                 </tr>
@@ -540,6 +543,7 @@ function DocsSections({
                   <td className="px-4 py-3 font-medium">Supplier stock in</td>
                   <td className="px-4 py-3 text-[#2a3140]">
                     Receive supplier deliveries and increase branch stock.
+                    Unsynced variants must be synced on Stock levels first.
                   </td>
                 </tr>
                 <tr>

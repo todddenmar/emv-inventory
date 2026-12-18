@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { Loader2, History, X } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -48,10 +49,6 @@ import {
 import { TablePagination } from "@/components/admin/table-pagination";
 import { MobileSelectionBar } from "@/components/admin/mobile-selection-bar";
 import { SortableTableHead } from "@/components/admin/sortable-table-head";
-import {
-  SyncVariantBranchesDialog,
-  type SyncVariantTarget,
-} from "@/components/admin/sync-variant-branches-dialog";
 import { sortRows, useTableSort } from "@/hooks/use-table-sort";
 
 type StockInSortKey = "name" | "supplier" | "stock" | "lowAt";
@@ -408,20 +405,7 @@ export default function AdminStockInPage() {
   const [stockFilter, setStockFilter] = useState<StockFilter>("all");
   const [historyPage, setHistoryPage] = useState(1);
   const [productPage, setProductPage] = useState(1);
-  const [syncTarget, setSyncTarget] = useState<SyncVariantTarget | null>(null);
-
   const defaultBranch = isElevatedAdmin ? "" : assignedBranchId ?? "";
-
-  const syncBranches = useMemo(() => {
-    if (isElevatedAdmin) return branches;
-    if (!assignedBranchId) return [];
-    return branches.filter((b) => b.id === assignedBranchId);
-  }, [isElevatedAdmin, branches, assignedBranchId]);
-
-  const syncInitialBranchIds = useMemo(
-    () => (branchId ? [branchId] : []),
-    [branchId]
-  );
 
   useEffect(() => {
     Promise.all([
@@ -462,19 +446,6 @@ export default function AdminStockInPage() {
       })
       .catch(console.error);
   }, [branchId, products, categories, isElevatedAdmin, assignedBranchId]);
-
-  const refreshBranchInventory = async () => {
-    if (!branchId) return;
-    const [inv, stockIns] = await Promise.all([
-      getBranchInventory(branchId),
-      getSupplierStockIns({
-        branchId: isElevatedAdmin ? branchId : assignedBranchId,
-        max: 30,
-      }),
-    ]);
-    setVariantRows(mergeVariantsWithInventory(products, inv, categories));
-    setHistory(stockIns);
-  };
 
   const branch = branches.find((b) => b.id === branchId);
   const vendorsById = useMemo(
@@ -863,7 +834,7 @@ export default function AdminStockInPage() {
         <div>
           <h1 className="text-2xl font-bold">Supplier stock in</h1>
           <p className="text-muted-foreground">
-            Unsynced variants appear in the list but must be synced to a branch
+            Unsynced variants appear in the list. Sync them on Stock levels
             before you can receive stock.
           </p>
         </div>
@@ -935,7 +906,7 @@ export default function AdminStockInPage() {
                 </CardTitle>
                 <CardDescription>
                   {branch
-                    ? `Variants at ${branch.name}. Sync unsynced rows before receiving (10 per page).`
+                    ? `Variants at ${branch.name}. Sync unsynced rows on Stock levels before receiving (10 per page).`
                     : "Select a branch to load stock."}
                 </CardDescription>
               </div>
@@ -1179,24 +1150,16 @@ export default function AdminStockInPage() {
                                       onClick={(e) => e.stopPropagation()}
                                     >
                                       <p className="text-xs text-muted-foreground">
-                                        Sync to a branch before receiving
-                                        stock.
+                                        Sync this variant on Stock levels
+                                        before receiving.
                                       </p>
-                                      <Button
-                                        type="button"
-                                        size="sm"
-                                        variant="outline"
-                                        onClick={() =>
-                                          setSyncTarget({
-                                            productId: row.productId,
-                                            variantId: row.id,
-                                            productName: row.productName,
-                                            variantLabel,
-                                          })
-                                        }
+                                      <Link
+                                        href="/admin/inventory"
+                                        className="text-xs underline underline-offset-2"
+                                        onClick={(event) => event.stopPropagation()}
                                       >
-                                        Sync
-                                      </Button>
+                                        Open stock levels
+                                      </Link>
                                     </div>
                                   ) : null}
                                 </div>
@@ -1400,19 +1363,6 @@ export default function AdminStockInPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-      <SyncVariantBranchesDialog
-        open={syncTarget != null}
-        onOpenChange={(open) => {
-          if (!open) setSyncTarget(null);
-        }}
-        target={syncTarget}
-        branches={syncBranches}
-        initialSelectedBranchIds={syncInitialBranchIds}
-        onSaved={() => {
-          void refreshBranchInventory().catch(console.error);
-        }}
-      />
     </div>
   );
 }

@@ -55,6 +55,10 @@ import {
 } from "@/components/admin/inventory-adjustment-history-sheet";
 import { CategoryFilterPanel } from "@/components/admin/category-filter-panel";
 import {
+  SyncVariantBranchesDialog,
+  type SyncVariantTarget,
+} from "@/components/admin/sync-variant-branches-dialog";
+import {
   StockChangePopover,
   computeNextStock,
   type StockChangeMode,
@@ -78,6 +82,7 @@ import { getCategories } from "@/lib/firestore/categories";
 import { getCategoryGroups } from "@/lib/firestore/category-groups";
 import {
   mergeSellingVariantsWithInventory,
+  mergeVariantsWithInventory,
   getLowStockVariants,
   type VariantWithStock,
 } from "@/lib/inventory";
@@ -227,6 +232,7 @@ export default function AdminInventoryPage() {
   const {
     canViewAllBranches,
     canEditStock,
+    isElevatedAdmin,
     isOwner,
     isInventoryViewer,
     assignedBranchId,
@@ -250,6 +256,7 @@ export default function AdminInventoryPage() {
     useState<AdjustmentHistoryTarget | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [page, setPage] = useState(1);
+  const [syncTarget, setSyncTarget] = useState<SyncVariantTarget | null>(null);
 
   const activeBranchId = canViewAllBranches
     ? selectedBranchId
@@ -344,12 +351,15 @@ export default function AdminInventoryPage() {
 
   const variantsWithStock = useMemo(() => {
     if (activeBranchId === "all") return [];
-    return mergeSellingVariantsWithInventory(
-      products,
-      branchInventory,
-      categories
-    );
-  }, [products, branchInventory, activeBranchId, categories]);
+    const rows = canEditStock
+      ? mergeVariantsWithInventory(products, branchInventory, categories)
+      : mergeSellingVariantsWithInventory(
+          products,
+          branchInventory,
+          categories
+        );
+    return rows;
+  }, [products, branchInventory, activeBranchId, categories, canEditStock]);
 
   const isLowStockRow = (row: VariantWithStock) =>
     row.stock > 0 && row.stock <= row.lowStockThreshold;
@@ -375,9 +385,10 @@ export default function AdminInventoryPage() {
         row.stock > 0 && row.stock <= row.lowStockThreshold;
       const matchesStock =
         stockFilter === "all" ||
-        (stockFilter === "low" && isLow) ||
-        (stockFilter === "in_stock" && row.stock > 0) ||
-        (stockFilter === "out_of_stock" && row.stock <= 0);
+        (row.isSelling &&
+          ((stockFilter === "low" && isLow) ||
+            (stockFilter === "in_stock" && row.stock > 0) ||
+            (stockFilter === "out_of_stock" && row.stock <= 0)));
 
       return matchesSearch && matchesCategory && matchesStock;
     });
@@ -414,7 +425,9 @@ export default function AdminInventoryPage() {
     [sortedVariants, page]
   );
 
-  const pageIds = pagedItems.map((row) => row.id);
+  const pageIds = pagedItems
+    .filter((row) => row.isSelling)
+    .map((row) => row.id);
   const allPageSelected =
     pageIds.length > 0 && pageIds.every((id) => selectedIds.includes(id));
   const somePageSelected = pageIds.some((id) => selectedIds.includes(id));
@@ -428,6 +441,8 @@ export default function AdminInventoryPage() {
 
   const toggleSelected = (id: string) => {
     if (!canEditStock) return;
+    const row = variantsWithStock.find((item) => item.id === id);
+    if (!row?.isSelling) return;
     setSelectedIds((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
     );
@@ -443,7 +458,12 @@ export default function AdminInventoryPage() {
 
   const clearSelection = () => setSelectedIds([]);
 
-  const lowStock = getLowStockVariants(variantsWithStock);
+  const lowStock = getLowStockVariants(
+    variantsWithStock.filter((row) => row.isSelling)
+  );
+  const syncBranches = isElevatedAdmin
+    ? branches
+    : branches.filter((branch) => branch.id === activeBranchId);
   const activeBranch = branches.find((b) => b.id === activeBranchId);
 
   const branchSelectLabel = (value: string | null) => {
@@ -492,7 +512,7 @@ export default function AdminInventoryPage() {
     if (!canEditStock) return false;
     if (!activeBranchId || activeBranchId === "all") return false;
     const row = variantsWithStock.find((v) => v.id === variantId);
-    if (!row) return false;
+    if (!row || !row.isSelling) return false;
     if (!Number.isFinite(stock) || stock < 0) {
       if (!options?.silent) toast.error("Stock must be zero or greater");
       return false;
@@ -758,7 +778,7 @@ export default function AdminInventoryPage() {
               </CardTitle>
               <CardDescription>
                 {canEditStock
-                  ? "Select items in the table, then change stock for the whole selection."
+                  ? "Select selling items to change stock. Unsynced variants can be synced here first."
                   : "Stock for variants this branch sells."}{" "}
                 Low-at thresholds come from{" "}
                 <Link
@@ -982,18 +1002,24 @@ export default function AdminInventoryPage() {
                               row,
                               product?.options ?? []
                             );
-                            const selected = selectedIds.includes(row.id);
+                            const selected =
+                              row.isSelling && selectedIds.includes(row.id);
 
                             return (
                               <TableRow
                                 key={row.id}
                                 data-state={selected ? "selected" : undefined}
                                 className={cn(
-                                  canEditStock && "cursor-pointer",
-                                  selected && "bg-primary/5"
+                                  canEditStock &&
+                                    row.isSelling &&
+                                    "cursor-pointer",
+                                  selected && "bg-primary/5",
+                                  !row.isSelling && "bg-muted/40"
                                 )}
                                 onClick={() => {
-                                  if (canEditStock) toggleSelected(row.id);
+                                  if (canEditStock && row.isSelling) {
+                                    toggleSelected(row.id);
+                                  }
                                 }}
                               >
                                 {canEditStock ? (
@@ -1002,6 +1028,7 @@ export default function AdminInventoryPage() {
                                   >
                                     <Checkbox
                                       checked={selected}
+                                      disabled={!row.isSelling}
                                       onCheckedChange={() =>
                                         toggleSelected(row.id)
                                       }
@@ -1019,7 +1046,17 @@ export default function AdminInventoryPage() {
                                       >
                                         {row.productName}
                                       </Link>
-                                      {variantLabel === "Default" && isLow ? (
+                                      {!row.isSelling ? (
+                                        <Badge
+                                          variant="outline"
+                                          className="text-xs text-sky-800"
+                                        >
+                                          Not synced yet
+                                        </Badge>
+                                      ) : null}
+                                      {variantLabel === "Default" &&
+                                      row.isSelling &&
+                                      isLow ? (
                                         <Badge
                                           variant="outline"
                                           className="text-xs text-amber-700"
@@ -1033,7 +1070,7 @@ export default function AdminInventoryPage() {
                                         <p className="text-sm text-muted-foreground">
                                           {variantLabel}
                                         </p>
-                                        {isLow ? (
+                                        {row.isSelling && isLow ? (
                                           <Badge
                                             variant="outline"
                                             className="text-xs text-amber-700"
@@ -1041,6 +1078,26 @@ export default function AdminInventoryPage() {
                                             Low stock
                                           </Badge>
                                         ) : null}
+                                      </div>
+                                    ) : null}
+                                    {!row.isSelling && canEditStock ? (
+                                      <div className="mt-2">
+                                        <Button
+                                          type="button"
+                                          size="sm"
+                                          variant="outline"
+                                          onClick={(event) => {
+                                            event.stopPropagation();
+                                            setSyncTarget({
+                                              productId: row.productId,
+                                              variantId: row.id,
+                                              productName: row.productName,
+                                              variantLabel,
+                                            });
+                                          }}
+                                        >
+                                          Sync
+                                        </Button>
                                       </div>
                                     ) : null}
                                     {row.categoryIds.length > 0 ? (
@@ -1225,6 +1282,21 @@ export default function AdminInventoryPage() {
         onOpenChange={(open) => {
           setHistoryOpen(open);
           if (!open) setHistoryTarget(null);
+        }}
+      />
+
+      <SyncVariantBranchesDialog
+        open={syncTarget != null}
+        onOpenChange={(open) => {
+          if (!open) setSyncTarget(null);
+        }}
+        target={syncTarget}
+        branches={syncBranches}
+        initialSelectedBranchIds={
+          activeBranchId && activeBranchId !== "all" ? [activeBranchId] : []
+        }
+        onSaved={() => {
+          void loadInventory(activeBranchId).catch(console.error);
         }}
       />
     </div>

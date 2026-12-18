@@ -25,7 +25,7 @@ export const inventoryNavItems: InventoryNavItem[] = [
     href: "/admin/inventory",
     label: "Stock levels",
     icon: Warehouse,
-    description: "View and adjust branch stock",
+    description: "View and adjust branch stock, and sync unsynced variants",
     ownerVisible: true,
     staffVisible: true,
   },
@@ -48,7 +48,7 @@ export const inventoryNavItems: InventoryNavItem[] = [
     href: "/admin/inventory/stock-in",
     label: "Supplier stock in",
     icon: PackagePlus,
-    description: "Receive stock; sync unsynced variants first",
+    description: "Receive stock for variants already synced to the branch",
   },
   {
     href: "/admin/inventory/adjustment-history",

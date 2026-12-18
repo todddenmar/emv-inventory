@@ -6,7 +6,8 @@ export function parsePosCustomerType(value: unknown): PosCustomerType {
     value === "delivery" ||
     value === "warranty" ||
     value === "replacement" ||
-    value === "co_owner"
+    value === "co_owner" ||
+    value === "backjob"
   ) {
     return value;
   }
@@ -20,6 +21,7 @@ export const POS_CHECKOUT_CUSTOMER_TYPES: PosCustomerType[] = [
   "warranty",
   "replacement",
   "co_owner",
+  "backjob",
 ];
 
 export function posCustomerTypeLabel(type: PosCustomerType): string {
@@ -34,6 +36,8 @@ export function posCustomerTypeLabel(type: PosCustomerType): string {
       return "Replacement";
     case "co_owner":
       return "C/O Owner";
+    case "backjob":
+      return "Backjob";
     default:
       return "Walk in";
   }
@@ -57,7 +61,11 @@ export function requiresPosCustomerName(
   type: PosCustomerType,
   isDelivery = false
 ): boolean {
-  return requiresPosCustomerDetails(type, isDelivery) || type === "co_owner";
+  return (
+    requiresPosCustomerDetails(type, isDelivery) ||
+    type === "co_owner" ||
+    type === "backjob"
+  );
 }
 
 export function isNonRevenueCustomerType(

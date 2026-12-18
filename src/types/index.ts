@@ -382,7 +382,9 @@ export type PosCustomerType =
   | "warranty"
   | "replacement"
   /** Owner giveaway to a friend — no charge; note who the owner is. */
-  | "co_owner";
+  | "co_owner"
+  /** Returned job. Charged, and the customer name is required. */
+  | "backjob";
 
 export type PaymentAccountType = "ewallet" | "bank_transfer";
 

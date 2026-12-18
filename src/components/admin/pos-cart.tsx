@@ -1780,6 +1780,7 @@ export function PosCheckoutDialog({
                       <SelectItem value="warranty">Warranty</SelectItem>
                       <SelectItem value="replacement">Replacement</SelectItem>
                       <SelectItem value="co_owner">C/O Owner</SelectItem>
+                      <SelectItem value="backjob">Backjob</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
