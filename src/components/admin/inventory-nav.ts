@@ -48,7 +48,7 @@ export const inventoryNavItems: InventoryNavItem[] = [
     href: "/admin/inventory/stock-in",
     label: "Supplier stock in",
     icon: PackagePlus,
-    description: "Receive stock for variants already synced to the branch",
+    description: "Receive stock, and assign variants that are not selling yet",
   },
   {
     href: "/admin/inventory/adjustment-history",

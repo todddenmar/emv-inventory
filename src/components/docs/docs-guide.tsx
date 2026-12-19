@@ -543,7 +543,7 @@ function DocsSections({
                   <td className="px-4 py-3 font-medium">Supplier stock in</td>
                   <td className="px-4 py-3 text-[#2a3140]">
                     Receive supplier deliveries and increase branch stock.
-                    Unsynced variants must be synced on Stock levels first.
+                    Unassigned variants can be assigned here before receiving.
                   </td>
                 </tr>
                 <tr>

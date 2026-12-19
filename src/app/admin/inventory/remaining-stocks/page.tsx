@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { ChevronDown, FileSpreadsheet, Loader2, Printer } from "lucide-react";
 import { toast } from "sonner";
 import { TablePagination } from "@/components/admin/table-pagination";
@@ -70,10 +70,6 @@ import {
   createAssortmentRequest,
   subscribeAssortmentRequests,
 } from "@/lib/firestore/assortment-requests";
-import {
-  AssignVariantStockDialog,
-  type AssignVariantStockTarget,
-} from "@/components/admin/assign-variant-stock-dialog";
 import type {
   Branch,
   BranchInventory,
@@ -151,9 +147,7 @@ function StockCell({
   pendingRequest,
   requesting,
   canRequest,
-  canAssign,
   onRequest,
-  onAssign,
 }: {
   amount: number;
   assigned: boolean;
@@ -161,9 +155,7 @@ function StockCell({
   pendingRequest?: boolean;
   requesting?: boolean;
   canRequest?: boolean;
-  canAssign?: boolean;
   onRequest?: () => void;
-  onAssign?: () => void;
 }) {
   const isZero = amount <= 0;
   const isLow = assigned && amount > 0 && amount <= lowStockThreshold;
@@ -182,11 +174,7 @@ function StockCell({
             <Badge variant="outline" className="text-muted-foreground">
               Unassigned
             </Badge>
-            {canAssign ? (
-              <Button type="button" size="xs" onClick={onAssign}>
-                Assign
-              </Button>
-            ) : canRequest ? (
+            {canRequest ? (
               <Button
                 type="button"
                 size="xs"
@@ -227,18 +215,14 @@ function CategoryBlock({
   pendingVariantIds,
   requestingVariantId,
   canRequest,
-  canAssign,
   onRequest,
-  onAssign,
 }: {
   group: RemainingStockCategoryGroup;
   branches: Branch[];
   pendingVariantIds: Set<string>;
   requestingVariantId: string | null;
   canRequest: boolean;
-  canAssign: boolean;
   onRequest: (productId: string, variantId: string, branchId: string) => void;
-  onAssign: (productId: string, variantId: string) => void;
 }) {
   const showTotalColumn = branches.length > 1;
   const branchIds = branches.map((branch) => branch.id);
@@ -296,12 +280,8 @@ function CategoryBlock({
                     pendingRequest={pendingVariantIds.has(variant.variantId)}
                     requesting={requestingVariantId === variant.variantId}
                     canRequest={canRequest}
-                    canAssign={canAssign}
                     onRequest={() =>
                       onRequest(product.productId, variant.variantId, branch.id)
-                    }
-                    onAssign={() =>
-                      onAssign(product.productId, variant.variantId)
                     }
                   />
                 ))}
@@ -382,9 +362,6 @@ export default function RemainingStocksPage() {
   const [requestingVariantId, setRequestingVariantId] = useState<string | null>(
     null
   );
-  const [assignTarget, setAssignTarget] =
-    useState<AssignVariantStockTarget | null>(null);
-
   useEffect(() => {
     Promise.all([
       getBranches(true),
@@ -418,15 +395,6 @@ export default function RemainingStocksPage() {
       })
       .finally(() => setLoading(false));
   }, [assignedBranchId, canViewAllBranches]);
-
-  const reloadInventory = useCallback(() => {
-    getAllBranchInventory()
-      .then(setInventory)
-      .catch((error) => {
-        console.error(error);
-        toast.error("Failed to refresh remaining stocks");
-      });
-  }, []);
 
   useEffect(() => {
     return subscribeAssortmentRequests(
@@ -477,22 +445,6 @@ export default function RemainingStocksPage() {
     } finally {
       setRequestingVariantId(null);
     }
-  };
-
-  const handleAssignVariant = (productId: string, variantId: string) => {
-    const product = products.find((item) => item.id === productId);
-    const variant = product?.variants.find((item) => item.id === variantId);
-    if (!product || !variant) {
-      toast.error("Could not find that variant");
-      return;
-    }
-    setAssignTarget({
-      productId: product.id,
-      productName: product.name,
-      variantId: variant.id,
-      variantLabel: formatVariantLabel(variant, product.options),
-      sku: variant.sku,
-    });
   };
 
   useEffect(() => {
@@ -980,7 +932,6 @@ export default function RemainingStocksPage() {
                         pendingVariantIds={pendingVariantIds}
                         requestingVariantId={requestingVariantId}
                         canRequest={canEditStock && !isElevatedAdmin}
-                        canAssign={isElevatedAdmin}
                         onRequest={(productId, variantId, branchId) => {
                           void handleRequestAssignment(
                             productId,
@@ -988,7 +939,6 @@ export default function RemainingStocksPage() {
                             branchId
                           );
                         }}
-                        onAssign={handleAssignVariant}
                       />
                     ))}
                   </TableBody>
@@ -1004,16 +954,6 @@ export default function RemainingStocksPage() {
           </CardContent>
         </Card>
       )}
-
-      <AssignVariantStockDialog
-        open={assignTarget != null}
-        onOpenChange={(open) => {
-          if (!open) setAssignTarget(null);
-        }}
-        target={assignTarget}
-        branches={branches}
-        onAssigned={reloadInventory}
-      />
     </div>
   );
 }

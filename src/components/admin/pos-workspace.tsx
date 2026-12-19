@@ -424,7 +424,29 @@ export function PosWorkspace({
           );
         });
 
-    if (catalogSort === "default") return matched;
+    const variantName = (row: VariantWithStock) => {
+      const product = productsById.get(row.productId);
+      const label = formatVariantLabel(row, product?.options ?? []);
+      return label === "Default"
+        ? row.productName
+        : `${row.productName} ${label}`;
+    };
+
+    const inStockFirst = (a: VariantWithStock, b: VariantWithStock) => {
+      const aInStock = a.stock > 0 ? 0 : 1;
+      const bInStock = b.stock > 0 ? 0 : 1;
+      return aInStock - bInStock;
+    };
+
+    if (catalogSort === "default") {
+      return [...matched].sort((a, b) => {
+        const stockRank = inStockFirst(a, b);
+        if (stockRank !== 0) return stockRank;
+        return variantName(a).localeCompare(variantName(b), undefined, {
+          sensitivity: "base",
+        });
+      });
+    }
 
     const sortPrice = (row: VariantWithStock): number | null => {
       if (isWholesale) {
@@ -444,6 +466,10 @@ export function PosWorkspace({
     const byStock = catalogSort.startsWith("stock-");
 
     return [...matched].sort((a, b) => {
+      if (catalogSort !== "stock-asc") {
+        const stockRank = inStockFirst(a, b);
+        if (stockRank !== 0) return stockRank;
+      }
       if (byStock) {
         const diff = (a.stock - b.stock) * dir;
         if (diff !== 0) return diff;
@@ -461,7 +487,7 @@ export function PosWorkspace({
           if (diff !== 0) return diff;
         }
       }
-      return a.productName.localeCompare(b.productName, undefined, {
+      return variantName(a).localeCompare(variantName(b), undefined, {
         sensitivity: "base",
       });
     });
@@ -1255,13 +1281,13 @@ export function PosWorkspace({
                         case "price-desc":
                           return "Price: high → low";
                         default:
-                          return "Sort: default";
+                          return "In stock, then name";
                       }
                     }}
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent align="end">
-                  <SelectItem value="default">Sort: default</SelectItem>
+                  <SelectItem value="default">In stock, then name</SelectItem>
                   <SelectItem value="stock-desc">Stock: high → low</SelectItem>
                   <SelectItem value="stock-asc">Stock: low → high</SelectItem>
                   <SelectItem value="price-desc">Price: high → low</SelectItem>

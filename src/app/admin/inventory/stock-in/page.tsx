@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { Loader2, History, X } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -49,6 +48,10 @@ import {
 import { TablePagination } from "@/components/admin/table-pagination";
 import { MobileSelectionBar } from "@/components/admin/mobile-selection-bar";
 import { SortableTableHead } from "@/components/admin/sortable-table-head";
+import {
+  AssignVariantStockDialog,
+  type AssignVariantStockTarget,
+} from "@/components/admin/assign-variant-stock-dialog";
 import { sortRows, useTableSort } from "@/hooks/use-table-sort";
 
 type StockInSortKey = "name" | "supplier" | "stock" | "lowAt";
@@ -405,7 +408,14 @@ export default function AdminStockInPage() {
   const [stockFilter, setStockFilter] = useState<StockFilter>("all");
   const [historyPage, setHistoryPage] = useState(1);
   const [productPage, setProductPage] = useState(1);
+  const [assignTarget, setAssignTarget] =
+    useState<AssignVariantStockTarget | null>(null);
   const defaultBranch = isElevatedAdmin ? "" : assignedBranchId ?? "";
+  const assignBranches = useMemo(() => {
+    if (isElevatedAdmin) return branches;
+    if (!assignedBranchId) return [];
+    return branches.filter((branch) => branch.id === assignedBranchId);
+  }, [isElevatedAdmin, branches, assignedBranchId]);
 
   useEffect(() => {
     Promise.all([
@@ -446,6 +456,12 @@ export default function AdminStockInPage() {
       })
       .catch(console.error);
   }, [branchId, products, categories, isElevatedAdmin, assignedBranchId]);
+
+  const refreshBranchInventory = async () => {
+    if (!branchId) return;
+    const inv = await getBranchInventory(branchId);
+    setVariantRows(mergeVariantsWithInventory(products, inv, categories));
+  };
 
   const branch = branches.find((b) => b.id === branchId);
   const vendorsById = useMemo(
@@ -834,8 +850,8 @@ export default function AdminStockInPage() {
         <div>
           <h1 className="text-2xl font-bold">Supplier stock in</h1>
           <p className="text-muted-foreground">
-            Unsynced variants appear in the list. Sync them on Stock levels
-            before you can receive stock.
+            Unassigned variants appear in the list. Assign them before you can
+            receive stock.
           </p>
         </div>
         <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center lg:w-auto">
@@ -906,7 +922,7 @@ export default function AdminStockInPage() {
                 </CardTitle>
                 <CardDescription>
                   {branch
-                    ? `Variants at ${branch.name}. Sync unsynced rows on Stock levels before receiving (10 per page).`
+                    ? `Variants at ${branch.name}. Assign unassigned rows before receiving (10 per page).`
                     : "Select a branch to load stock."}
                 </CardDescription>
               </div>
@@ -984,7 +1000,7 @@ export default function AdminStockInPage() {
                               if (allPageSelected) deselectPage();
                               else selectAllVisible();
                             }}
-                            aria-label="Select all synced on page"
+                            aria-label="Select all assigned on page"
                           />
                         </TableHead>
                         <SortableTableHead
@@ -1082,7 +1098,7 @@ export default function AdminStockInPage() {
                                   aria-label={
                                     synced
                                       ? `Select ${row.productName}`
-                                      : `${row.productName} not synced`
+                                      : `${row.productName} unassigned`
                                   }
                                 />
                               </TableCell>
@@ -1097,7 +1113,7 @@ export default function AdminStockInPage() {
                                         variant="outline"
                                         className="text-xs text-sky-800"
                                       >
-                                        Not synced yet
+                                        Unassigned
                                       </Badge>
                                     ) : null}
                                     {synced &&
@@ -1150,16 +1166,26 @@ export default function AdminStockInPage() {
                                       onClick={(e) => e.stopPropagation()}
                                     >
                                       <p className="text-xs text-muted-foreground">
-                                        Sync this variant on Stock levels
-                                        before receiving.
+                                        Assign this variant before receiving
+                                        stock.
                                       </p>
-                                      <Link
-                                        href="/admin/inventory"
-                                        className="text-xs underline underline-offset-2"
-                                        onClick={(event) => event.stopPropagation()}
+                                      <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="outline"
+                                        onClick={() =>
+                                          setAssignTarget({
+                                            productId: row.productId,
+                                            variantId: row.id,
+                                            productName: row.productName,
+                                            variantLabel,
+                                            sku: row.sku,
+                                            requestedBranchId: branchId,
+                                          })
+                                        }
                                       >
-                                        Open stock levels
-                                      </Link>
+                                        Assign
+                                      </Button>
                                     </div>
                                   ) : null}
                                 </div>
@@ -1363,6 +1389,18 @@ export default function AdminStockInPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AssignVariantStockDialog
+        open={assignTarget != null}
+        onOpenChange={(open) => {
+          if (!open) setAssignTarget(null);
+        }}
+        target={assignTarget}
+        branches={assignBranches}
+        onAssigned={() => {
+          void refreshBranchInventory().catch(console.error);
+        }}
+      />
     </div>
   );
 }
