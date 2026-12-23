@@ -51,6 +51,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { ProductVariantEditDialog } from "@/components/admin/product-variant-edit-dialog";
+import { SetBranchPricesDialog } from "@/components/admin/set-branch-prices-dialog";
 import { VariantBranchStocksDialog } from "@/components/admin/variant-branch-stocks-dialog";
 import { cn } from "@/lib/utils";
 import { formatCurrency } from "@/lib/format";
@@ -262,9 +263,9 @@ export function ProductVariantsEditor({
           <Label>Variants</Label>
           <p className="text-xs text-muted-foreground">
             {isDefaultScope
-              ? "Default cash and retail apply to every branch unless you pick branches and override them."
+              ? "Default cash and retail apply to every branch. Pick branches, then use Set prices by branch to give each selected branch its own prices."
               : multiBranch
-                ? `Showing ${selectedBranches[0]?.name ?? "branch"} values. Edits and bulk set apply to all ${selectedBranchIds.length} selected branches.`
+                ? `Showing ${selectedBranches[0]?.name ?? "branch"} values. Bulk set applies the same price to all ${selectedBranchIds.length} selected branches. Use Set prices by branch to give each branch its own prices.`
                 : "Empty cash or retail uses the default price. Wholesale stays on the catalog."}
           </p>
         </div>
@@ -305,6 +306,31 @@ export function ProductVariantsEditor({
                 prices
               )
             }
+          />
+        ) : null}
+        {selectedBranches.length > 0 && onBranchPriceChange ? (
+          <SetBranchPricesDialog
+            branches={selectedBranches}
+            variants={orderedVariants}
+            options={options}
+            branchPrices={branchPrices}
+            disabled={disabled}
+            onConfirm={(changes) => {
+              for (const change of changes) {
+                onBranchPriceChange(
+                  change.variantId,
+                  {
+                    ...(change.cashPrice !== undefined
+                      ? { cashPrice: change.cashPrice }
+                      : {}),
+                    ...(change.retailPrice !== undefined
+                      ? { retailPrice: change.retailPrice }
+                      : {}),
+                  },
+                  [change.branchId]
+                );
+              }
+            }}
           />
         ) : null}
         {onPriceScopeChange ? (

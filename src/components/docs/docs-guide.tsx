@@ -624,7 +624,9 @@ function DocsSections({
           <ul className="list-disc space-y-2 pl-5">
             <li>
               <strong>Products / Categories</strong> — names, variants, prices,
-              category tags and low-stock thresholds.
+              category tags and low-stock thresholds. On a product, pick branches
+              and use Set prices by branch to enter a different cash or retail
+              price for each branch, then review those changes before confirming.
             </li>
             <li>
               <strong>Branches</strong> — store locations; optional wholesale
